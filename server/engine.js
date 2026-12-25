@@ -365,6 +365,7 @@ export class Game {
       this.credit(e.verifier, 'verifier');
       e.participants.forEach(id => this.credit(id, e.stage ?? 'hold'));
     }
+    const previousAlert = this.alert;
     let woundedPlayerId = null;
     if (!success) {
       const discount = this.missionIndex === 1 && this.results[0]?.success ? 5 : 0;
@@ -377,6 +378,8 @@ export class Game {
     const at = this.now();
     this.lastEncounterResult = {
       id: e.id, title: e.spec.title, success,
+      ...(e.spec.final && { final: true }),
+      ...(!success && { alertPenalty: this.alert - previousAlert, woundedPlayerId }),
       reason: reason || (success ? '' : cause === 'phase_ended' ? 'Night phase ended.' : 'Time ran out.'), at,
     };
     this.log.unshift({ text: `${success ? 'SUCCESS' : 'FAILED'} · ${e.spec.title}${reason ? ` — ${reason}` : ''}`, at });

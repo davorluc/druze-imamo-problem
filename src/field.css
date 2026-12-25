@@ -1,10 +1,138 @@
 .field-controller { overflow-wrap: anywhere; }
 .field-controller.field-training { padding: 12px; }
+
+/* Painted steel, slotted fasteners and pilot glass. */
+.field-controller .machine-panel,
+.field-controller .hold-button {
+  --screw: linear-gradient(135deg, #afa88a 10%, #786f54 41%, #25261d 42% 56%, #a49d7b 57%, #514f3e 90%);
+  border: 1px solid #101913;
+  border-radius: 9px;
+  background: repeating-linear-gradient(5deg, #fff1 0, transparent 1px 5px), linear-gradient(135deg, #465344, #29352e 60%, #354033);
+  box-shadow: inset 0 1px 1px #a2aa8b, inset 0 -3px 3px #131d18, 0 3px 6px #080d0999;
+  color: #f2e8c5;
+}
+.field-controller .instrument-plate,
+.field-controller .relay-lamps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 0 0 8px;
+  font: 600 10px/14px var(--mono);
+  letter-spacing: 1.6px;
+  text-shadow: 0 1px 1px #101913;
+}
+.field-controller .instrument-plate::before,
+.field-controller .instrument-plate::after,
+.field-controller .detonation .hold-button::before,
+.field-controller .detonation .hold-button::after {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--screw);
+  box-shadow: 0 0 0 1px #161c16, 0 1px 1px 1px #959e7a;
+}
+.field-controller .instrument-plate::before { margin-right: auto; }
+.field-controller .instrument-plate::after { margin-left: auto; transform: rotate(73deg); }
+.field-controller .pilot {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, #a9a894, #453e2d 25%, #201d18 80%);
+  box-shadow: 0 0 0 2px #151a14, 0 1px 0 2px #938d6f;
+}
+.field-controller .pilot.lit {
+  background: radial-gradient(circle at 35% 30%, #ffffde, #cdea78 35%, #65923f 80%);
+  box-shadow: 0 0 0 2px #1e241d, 0 0 10px #d8ff75aa;
+}
 .field-controller .machine-panel button { touch-action: manipulation; }
-.field-controller .machine-panel .button { gap: 8px; }
-.field-controller .machine-panel input[type=range] { height: 44px; }
-.field-controller .fine-tune { font-size: 10px; }
-.field-controller .frequency-display { margin-top: 0; font-variant-numeric: tabular-nums; }
+.field-controller .machine-panel .button,
+.field-controller .fine-tune button {
+  gap: 8px;
+  border: 1px solid #191d18;
+  border-radius: 5px;
+  background-image: linear-gradient(#fff2, transparent 48%, #0002);
+  box-shadow: inset 0 1px #fff5, 0 3px #151c17, 0 4px 3px #1119;
+  transition: transform 90ms, box-shadow 90ms;
+}
+.field-controller .machine-panel button:enabled:hover { transform: none; }
+.field-controller .machine-panel button:enabled:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 6px #0006, 0 1px #151c17;
+}
+.field-controller .machine-panel .danger:enabled:hover { background-color: #983d2c; color: #fff3d8; }
+.field-controller .machine-panel .eyebrow,
+.field-controller .machine-panel label { color: #e5e0be; font-size: 10px; letter-spacing: 1px; }
+.field-controller .machine-panel .eyebrow { text-align: center; }
+
+/* The scale and native slider share a 16px end stop. */
+.field-controller .machine-panel .frequency-display {
+  margin: 0;
+  padding: 6px 0 5px;
+  border: 1px solid #161b12;
+  border-radius: 5px;
+  color: #392815;
+  background: linear-gradient(165deg, #fff3 32%, transparent 33%), radial-gradient(ellipse, #fff0ae 5%, #e6b95f 75%, #996731);
+  box-shadow: inset 0 2px 8px #432609cc, 0 1px #b7b395;
+  font: 600 35px/1.1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.field-controller .frequency-display label { color: inherit; margin: 0; font-size: 9px; letter-spacing: 2px; }
+.field-controller .dial-scale {
+  position: relative;
+  margin: 4px 15px 2px;
+  height: 19px;
+  border-bottom: 1px solid;
+  border-right: 1px solid;
+  background: repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px 10%),
+    repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px 2%) bottom / 100% 45% no-repeat;
+}
+.field-controller .dial-scale i {
+  position: absolute;
+  inset-block: -4px -2px;
+  width: 3px;
+  margin-left: -1px;
+  background: #b32c18;
+  box-shadow: 1px 1px 2px #5a210b80;
+}
+.field-controller .dial-scale i::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  border: 5px solid transparent;
+  border-top: 7px solid #b32c18;
+}
+.field-controller .range-labels { color: inherit; margin: 0 10px; font: 600 10px var(--mono); }
+.field-controller .machine-panel input[type=range] {
+  --grip: repeating-linear-gradient(90deg, #0002 0 1px, transparent 1px 4px), linear-gradient(#f5e4b4, #a89771 48%, #dbcb9e 56%, #847454);
+  appearance: none;
+  height: 44px;
+  padding: 0;
+  cursor: ew-resize;
+  background: linear-gradient(#060c09, #111a14 70%, #839078) center / 100% 8px no-repeat;
+}
+.field-controller input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  background: var(--grip);
+  border: 2px solid #211d15;
+  border-radius: 6px;
+  box-shadow: 0 3px 4px #0009;
+}
+.field-controller input[type=range]::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  background: var(--grip);
+  border: 2px solid #211d15;
+  border-radius: 6px;
+  box-shadow: 0 3px 4px #0009;
+}
+.field-controller .machine-panel .fine-tune { font-size: 10px; margin: 0 0 9px; color: #ede4c2; }
+.field-controller .fine-tune button { background-color: #232d26; color: #ffeab8; font-weight: bold; }
+
 .field-controller .pin-row {
   display: grid;
   grid-template-columns: 1fr 6.5rem;
@@ -14,8 +142,9 @@
 }
 .field-controller .pin-row label { margin: 0; font-size: 10px; line-height: 1.5; }
 .field-controller #pin {
-  background: #27372a;
+  background: #18241c;
   border-color: #71845b;
+  box-shadow: inset 0 3px 5px #0007;
   color: #f0e3b5;
   font: 23px var(--mono);
   text-align: center;
@@ -24,8 +153,79 @@
   scroll-margin-block: 60px 100px;
 }
 .field-controller #pin::placeholder { color: #99a28b; }
-.field-controller .wire { padding: 0 4px; font-size: 11px; }
-.field-controller .wire.cut { box-shadow: inset 0 0 0 2px currentColor; }
+
+.field-controller .machine-panel .wire-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.field-controller .wire-panel .wire {
+  min-width: 0;
+  height: auto;
+  min-height: 60px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3px 5px;
+  border-radius: 5px;
+  border-color: #161912;
+  background: #17211e;
+  box-shadow: inset 0 3px 6px #0008, 0 1px #80896f;
+}
+.field-controller .wire::before { content: none; }
+.field-controller .wire.red { --red: #f15b49; }
+.field-controller .wire.blue { color: #68acff; }
+.field-controller .wire.yellow { color: #f3c449; }
+.field-controller .wire.green { color: #67c886; }
+.field-controller .wire svg { width: 100%; max-width: 185px; height: auto; filter: drop-shadow(0 2px 1px #0009); }
+.field-controller .wire b { background: #c6bea0; color: #232419; padding: 2px 7px; letter-spacing: 1px; font-size: 11px; }
+.field-controller .wire-panel .cut { box-shadow: inset 0 0 0 2px #ffdb85; background: #423a2a; }
+.field-controller .cut b { background: #ffdb85; }
+
+.field-controller .machine-panel .scope {
+  position: relative;
+  width: min(90%, 254px);
+  height: auto;
+  aspect-ratio: 24 / 11;
+  overflow: hidden;
+  background: linear-gradient(#87a681, #e0e2a9);
+  border: 4px solid #111914;
+  border-radius: 22% / 50%;
+  box-shadow: 0 0 0 2px #88886c, 0 3px 0 3px #161b14;
+  margin: 4px auto 10px;
+}
+.field-controller .scope svg { width: 100%; flex: none; }
+.field-controller .scope::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, transparent 48%, #09181399 88%);
+  box-shadow: inset 0 0 13px #091813;
+}
+.field-controller .reticle { transition: transform 85ms ease-out; filter: drop-shadow(0 1px 1px black); }
+.field-controller .scope small { position: absolute; bottom: 3px; color: #f9f1bd; z-index: 1; }
+.field-controller .machine-panel label[for=windage],
+.field-controller .machine-panel label[for=elevation] { margin: 0; }
+
+.field-controller .direction-grid {
+  position: relative;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas: '. NORTH .' 'WEST rose EAST' '. SOUTH .';
+  gap: 6px;
+  margin: 10px auto 4px;
+  max-width: 320px;
+  background: radial-gradient(circle, #141d17 31px, #9b976e 32px, transparent 33px 60px, #a9a17988 61px, transparent 62px);
+}
+.field-controller .direction-grid::before {
+  content: '';
+  grid-area: rose;
+  place-self: center;
+  width: 48px;
+  height: 48px;
+  background: conic-gradient(#ff7958 45deg, #f9df9a 45deg 180deg, #ae9e76 180deg 315deg, #d14e38 315deg);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+}
+.field-controller .machine-panel .direction-grid .button { margin: 0; padding: 5px; font-weight: bold; }
+.field-controller .direction-grid .bearing-NORTH { grid-area: NORTH; background-color: #edd49d; }
+.field-controller .bearing-WEST { grid-area: WEST; }
+.field-controller .bearing-EAST { grid-area: EAST; }
+.field-controller .bearing-SOUTH { grid-area: SOUTH; }
+
 .field-controller .flare-call {
   border: 2px solid var(--red);
   background: #452922;
@@ -35,37 +235,70 @@
 .field-controller .flare-call strong { font: 600 26px var(--display); }
 .field-controller .flare-call p { margin: 8px 0 0; font-size: 17px; }
 .field-controller .flare-call .button { width: 100%; min-height: 64px; margin-top: 14px; background: #ad402e; font-size: 17px; }
+.phone-loadout .gear-art { display:inline-block; width:48px; vertical-align:middle; margin-right:6px; background:#ded9be; }
 .field-controller .phone-loadout .button:hover { background: #344836; }
 
-/* The fill tracks the last confirmed press, never an individual CSS timer. */
+/* Both gauges derive solely from the server-confirmed simultaneous hold. */
+.field-controller .phone-event .hold-button { aspect-ratio: auto; max-height: none; padding: 9px 10px 16px; gap: 5px; }
+.field-controller .hold-button > * { pointer-events: none; }
+.field-controller .hold-button span { font-size: clamp(21px, 7vw, 30px); line-height: 1.1; text-shadow: 0 2px #141a13; }
+.field-controller .hold-button small { font-size: 11px; font-variant-numeric: tabular-nums; }
 .field-controller .hold-button::before {
   animation: none;
+  top: auto;
+  height: 7px;
   transform: scaleX(var(--progress));
   transform-origin: left;
-  background: #92ad5d66;
+  background: #d9e88d;
 }
-.field-controller .hold-button.holding { border-color: #e6cf86; box-shadow: inset 0 0 18px #c4cb6844; }
+.field-controller .hold-button.holding { border-color: #e6cf86; box-shadow: inset 0 3px 10px #0c130e; }
 .field-controller .hold-button.secured { background: #304a30; border-color: #c9dda8; color: #fff; }
-.field-controller .hold-button small { font-size: 11px; }
+.field-controller .searchlight { width: min(100%, 310px); background: linear-gradient(#23332c, #95a16c); border-radius: 4px; }
+.field-controller .light-beam { transform-origin: 56px 26px; animation: field-sweep 4s ease-in-out alternate infinite; }
+@keyframes field-sweep { from { transform: rotate(-9deg); } to { transform: rotate(13deg); } }
+.field-controller .sentry { transform-origin: 165px 72px; transition: transform 160ms ease-out; }
+.field-controller :is(.holding,.secured) .sentry { transform: translateX(10px) skewX(24deg) scaleY(.58); }
+.field-controller .secured .light-beam { opacity: 0; animation: none; }
 .field-controller .hold-feedback { text-align: center; }
 .field-controller .hold-feedback strong { font: 600 14px var(--mono); }
 .field-controller .hold-feedback p { margin: 6px 0; color: #edbf86; line-height: 1.4; }
 .field-controller .hold-feedback .field-note { color: var(--muted); font-size: 11px; }
+.field-controller .relay-lamps { padding: 6px; gap: 12px; flex-wrap: wrap; }
 .field-controller .detonation .hold-button {
-  min-height: 156px;
-  border: 3px solid #ffb480;
-  border-radius: 12px;
-  background: repeating-linear-gradient(-45deg, #230e1033 0 10px, transparent 10px 20px), #9b3022;
-  box-shadow: 0 6px 0 #561d18, inset 0 0 0 6px #742319;
+  background: radial-gradient(circle at 50% 33%, #141512 12%, transparent 52%), repeating-linear-gradient(-45deg, #1115 0 9px, transparent 9px 18px), #554a35;
   color: #fff3d1;
-  margin-bottom: 20px;
 }
-.field-controller .detonation .hold-button span { font-size: clamp(26px, 8vw, 38px); }
-.field-controller .detonation .hold-button.holding {
-  transform: translateY(4px);
-  box-shadow: 0 2px 0 #561d18, 0 0 22px #eb572952, inset 0 0 18px #4c1715;
+.field-controller .detonation .hold-button::before,
+.field-controller .detonation .hold-button::after { position: absolute; inset: 12px auto auto 12px; transform: none; }
+.field-controller .detonation .hold-button::after { left: auto; right: 12px; transform: rotate(72deg); }
+.field-controller .plunger {
+  display: grid;
+  place-items: center;
+  width: clamp(84px, 14vh, 110px);
+  aspect-ratio: 1;
+  flex: none;
+  margin: 4px 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #171712 86%, transparent 88%), conic-gradient(#ffdf80 calc(var(--progress) * 1turn), #4b4030 0);
+  box-shadow: 0 0 0 2px #10110e, 0 0 0 4px #92856a, 0 4px 6px 4px #0008;
 }
-.field-controller .detonation .hold-button::before { background: #ff8b365e; border-right: 3px solid #ffd592; }
+.field-controller .plunger::before {
+  content: '';
+  width: 72%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 38% 18%, #ffaf8980, transparent 38%), radial-gradient(circle at 45% 34%, #f24128, #ad2115 73%, #72160f);
+  box-shadow: inset 0 2px 2px #ffa07a, inset 0 -3px 3px #730b07, 0 7px #600f0b, 0 9px 5px #000;
+  transform: translateY(-5px);
+  transition: transform 100ms, box-shadow 100ms;
+}
+.field-controller .holding .plunger::before {
+  transform: translateY(1px);
+  box-shadow: inset 0 3px 5px #780d09, 0 1px #600f0b, 0 0 12px #ff5f35aa;
+}
+.field-controller .fault .pilot { background: #ff5831; box-shadow: 0 0 10px #ff552e; }
+.field-controller .phone-event .fault { border-color: #ff8b65; box-shadow: inset 0 0 0 2px #e16544; animation: field-recoil 180ms ease-out; }
+@keyframes field-recoil { 25% { transform: translateX(-3px); } 65% { transform: translateX(3px); } }
 
 @media (max-height: 720px), (max-width: 380px) {
   .phone-night.field-controller { padding-top: 6px; }
@@ -74,8 +307,14 @@
   .field-controller .role-operator .assignment-instruction p { margin: 0; font-size: 14px; }
   .field-controller .role-operator .assignment-instruction .eyebrow { display: none; }
   .field-controller .phone-event .machine-panel { padding: 8px 10px; }
-  .field-controller .machine-panel .frequency-display { margin: 0; font-size: 28px; }
-  .field-controller .machine-panel .fine-tune { margin: 4px 0; }
+  .field-controller .machine-panel .frequency-display { font-size: 28px; padding-block: 3px; }
+  .field-controller .machine-panel .fine-tune { margin: 0 0 5px; }
   .field-controller .machine-panel .cover-status { line-height: 1.3; margin-top: 5px; }
-  .field-controller .phone-event .hold-button { max-height: 168px; }
+  .field-controller .machine-panel .scope { max-width: 190px; }
+  .field-controller .searchlight { max-width: 255px; }
+  .field-controller .plunger { width: 84px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-controller .light-beam, .field-controller .phone-event .fault { animation: none; }
+  .field-controller .machine-panel *, .field-controller .hold-button *, .field-controller .plunger::before { transition: none; }
 }

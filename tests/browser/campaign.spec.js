@@ -78,16 +78,19 @@ test('four real phone browsers win both missions via private instructions and li
   await expect(host.locator('.overview-actions')).toContainText('Radio contact established');
   await continueButton.click();
   await expect(host.getByRole('heading',{name:'The Town Garrison'})).toBeVisible();
+  expect((await host.locator('.dispatch-art .poster').boundingBox()).height).toBeGreaterThan(300);
+  await host.screenshot({path:info.outputPath('dispatch.png')});
   for(let mission=0;mission<2;mission++) {
     await expect(phones[0].getByRole('heading',{name:'Your piece of the puzzle.'})).toBeVisible({timeout:20000});
     if(mission===0) {
-      expect(await phones[0].locator('.sticky-action').evaluate(el=>getComputedStyle(el).position)).toBe('static');
       await phones[0].screenshot({path:info.outputPath('phone-intel.png'),fullPage:true});
     }
     const gears=['Satchel charge','Captured radio','Sniper rifle','Wire cutters'];
     for(let i=0;i<4;i++) {
       await phones[i].locator('.route-options').getByRole('button',{name:i===0?'C Riverbed':i===1?'A Main road':'B Forest ridge',exact:false}).click();
       await phones[i].locator('.gear-options').getByRole('button',{name:gears[i],exact:false}).click();
+      await expect(phones[i].locator('.phone-confirm')).toHaveCSS('position','sticky');
+      await expect(phones[i].locator('.sticky-action')).toBeInViewport({ratio:1});
       await phones[i].getByRole('button',{name:'Lock route & gear'}).click();
     }
     await expect(host.locator('.plan-roster')).toContainText('Riverbed');
@@ -97,6 +100,7 @@ test('four real phone browsers win both missions via private instructions and li
       await expect(host.locator('.plan-roster')).toContainText('Planning…');
       await phones[0].getByRole('button',{name:'Lock route & gear'}).click();
     }
+    await host.setViewportSize({width:1920,height:1080});
     const eventIds=new Set();
     // Six encounters per mission. Read only the rendered private instructions, never server internals.
     while(eventIds.size<6) {
@@ -144,9 +148,13 @@ test('four real phone browsers win both missions via private instructions and li
             await expect(host.locator('.final-hold')).toContainText('4 / 4 HOLDING');
             await expect(host.locator('.live-event')).toBeHidden();
             await Promise.all(phones.map(phone=>phone.mouse.up()));
+            await expect(host.locator('.cinematic .finale.success')).toBeVisible();
           }
         }
-        if(mission===0 && eventIds.size===1) await host.screenshot({path:info.outputPath('night-map.png'),fullPage:true});
+        if(eventIds.size===1) {
+          await expect(host.locator('.field-strip .squad-status')).toBeInViewport({ratio:1});
+          await host.screenshot({path:info.outputPath(mission===0?'night-map.png':'viaduct.png'),fullPage:true});
+        }
       }
       await expect(host.locator('.live-event')).toBeHidden();
       await expect(host.locator('.alert-heading strong')).toHaveText('0%');
@@ -154,6 +162,7 @@ test('four real phone browsers win both missions via private instructions and li
     }
     await expect(host.locator('.newspaper h2')).toHaveText(mission===0?'GARRISON RAID A SUCCESS.':'THE LINE IS BROKEN.',{timeout:10000});
     if(mission===1) {
+      await expect(host.locator('.cinematic')).toHaveCount(0);
       await host.screenshot({path:info.outputPath('victory.png'),fullPage:true});
       await expect(host.locator('.mvp-line')).toContainText('Campaign score:');
       await expect(phones[0].getByRole('button',{name:'Leave operation'})).toBeVisible();

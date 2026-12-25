@@ -1,0 +1,13 @@
+:where(svg.gear-art, svg.insignia, svg.portrait, svg.poster, svg.medal) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+:where(svg.gear-art) { width: 8rem; }
+:where(svg.insignia) { width: 2.5rem; }
+:where(svg.portrait) { width: 7rem; }
+:where(svg.poster) { width: 100%; }
+:where(svg.medal) { width: 6rem; }

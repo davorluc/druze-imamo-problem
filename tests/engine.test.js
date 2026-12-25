@@ -179,6 +179,7 @@ test('encounter timeout and night end expose distinct feedback without changing 
   advance(timedOut.deadline - game.now());
   assert.deepEqual(game.snapshot().lastEncounterResult, {
     id: timedOut.id, title: first.title, success: false, reason: 'Time ran out.', at: timedOut.deadline,
+    alertPenalty: first.penalty, woundedPlayerId: timedOut.operator,
   });
   assert.deepEqual(game.log[0], { text: `FAILED · ${first.title}`, at: timedOut.deadline });
 
@@ -188,6 +189,7 @@ test('encounter timeout and night end expose distinct feedback without changing 
   assert.equal(game.phase, 'DEBRIEF');
   assert.deepEqual(game.snapshot(interrupted.operator).lastEncounterResult, {
     id: interrupted.id, title: second.title, success: false, reason: 'Night phase ended.', at: game.now(),
+    alertPenalty: second.penalty, woundedPlayerId: null, // the only road player was already wounded
   });
   assert.equal(game.log[0].text, `FAILED · ${second.title}`);
   assert.deepEqual(game.playtest.events.filter(e => e.type === 'encounter_resolved').map(({ cause, reason }) => ({ cause, reason })), [

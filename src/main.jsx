@@ -2,13 +2,15 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io } from 'socket.io-client';
 import { QRCodeSVG } from 'qrcode.react';
-import { MISSIONS } from '../shared/content.js';
-import { Label, Clock, EncounterResult, lookoutFor, recentEncounterResult, routeName, gearName } from './FieldDisplay.jsx';
-import { NightController } from './FieldController.jsx';
 import './styles.css';
 import './operations.css';
+import { TacticalMap } from './TacticalMap.jsx';
+import { Phone } from './Phone.jsx';
+import { Debrief } from './Debrief.jsx';
+import { GearArt, Portrait, Insignia, Poster } from './Art.jsx';
+import { Label, Clock, EncounterResult, lookoutFor, recentEncounterResult, routeName, gearName } from './FieldDisplay.jsx';
 import { PlaytestPanel } from './PlaytestPanel.jsx';
-import { ScreenAwake } from './ScreenAwake.jsx';
+import './command.css';
 import { OperationOverview } from './OperationOverview.jsx';
 
 const socket = io({ autoConnect: false });
@@ -30,170 +32,6 @@ function Star({ className = '' }) {
 function Arrow() {
   return <span aria-hidden="true">↗</span>;
 }
-function TacticalMap({ game, preview = false }) {
-  const night = game?.phase === 'NIGHT_ACTION';
-  const routes = game?.mission?.routes || MISSIONS[0].routes;
-  const progress = night ? Math.min(1, Math.max(0, (game.serverNow - game.phaseStartedAt) / (150000 * game.speed))) : 0;
-  return (
-    <div className={`tactical-map ${night ? 'night' : ''} ${preview ? 'preview-map' : ''}`}>
-      <div className="map-topline">
-        <span>FIELD SURVEY / SECTOR 07</span>
-        <span>1 : 12 500</span>
-      </div>
-      <svg
-        viewBox="0 0 800 570"
-        role="img"
-        aria-label="Tactical map showing the main road, forest ridge, and riverbed routes to the objective"
-      >
-        <defs>
-          <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
-            <path d="M 50 0 L 0 0 0 50" fill="none" stroke="currentColor" strokeWidth=".5" opacity=".15" />
-          </pattern>
-          <pattern id="woods" width="30" height="30" patternUnits="userSpaceOnUse">
-            <path d="m15 5-6 11h12zm0 7-8 12h16" fill="none" stroke="currentColor" strokeWidth=".8" opacity=".18" />
-          </pattern>
-        </defs>
-        <rect width="800" height="570" fill="url(#grid)" />
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <path
-            key={i}
-            d={`M ${-130 + i * 12} ${100 + i * 25} C 200 ${-180 + i * 25}, 230 ${300 + i * 20}, 450 ${170 + i * 22} S 700 ${-30 + i * 36}, 920 ${80 + i * 30}`}
-            fill="none"
-            stroke="currentColor"
-            opacity=".12"
-          />
-        ))}
-        {[0, 1, 2, 3, 4].map((i) => (
-          <path
-            key={i}
-            d={`M ${240 + i * 14} 620 C 300 ${380 - i * 20}, 650 ${540 - i * 25}, 850 ${290 - i * 23}`}
-            fill="none"
-            stroke="currentColor"
-            opacity=".13"
-          />
-        ))}
-        <path d="M200 90 540 70 600 250 335 310 140 200Z" fill="url(#woods)" />
-        <path
-          d="M 790 470 Q 560 410 565 320 T 370 250 T 140 160 T -10 70"
-          fill="none"
-          stroke="var(--river)"
-          strokeWidth="32"
-          opacity=".38"
-        />
-        <path
-          d="M 790 470 Q 560 410 565 320 T 370 250 T 140 160 T -10 70"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1"
-          opacity=".2"
-        />
-        <path d="M-20 400 820 120" stroke="currentColor" strokeWidth="6" opacity=".35" />
-        <path d="M-20 400 820 120" stroke="var(--map-bg)" strokeWidth="3" strokeDasharray="2 9" />
-        <g className="buildings" opacity=".45" fill="none" stroke="currentColor">
-          {[
-            [560, 135],
-            [610, 100],
-            [640, 150],
-            [610, 190],
-            [550, 200],
-            [670, 200],
-            [690, 135],
-          ].map(([x, y], i) => (
-            <rect key={i} x={x} y={y} width={i % 2 ? 22 : 32} height="20" transform={`rotate(-18 ${x} ${y})`} />
-          ))}
-        </g>
-        <path className="route-path route-a" d="M100 470 C210 440 170 340 310 350 S470 340 620 220" />
-        <path className="route-path route-b" d="M100 470 C95 310 220 170 350 150 S500 150 620 220" />
-        <path className="route-path route-c" d="M100 470 C300 490 440 435 470 340 S560 285 620 220" />
-        <g className="map-route-label">
-          <rect x="201" y="346" width="110" height="25" rx="2" />
-          <text x="212" y="363">
-            A · MAIN ROAD
-          </text>
-          <rect x="274" y="107" width="128" height="25" rx="2" />
-          <text x="285" y="124">
-            B · FOREST RIDGE
-          </text>
-          <rect x="450" y="406" width="111" height="25" rx="2" />
-          <text x="461" y="423">
-            C · RIVERBED
-          </text>
-        </g>
-        {[
-          [330, 330],
-          [435, 173],
-          [510, 320],
-        ].map(([x, y], i) => (
-          <g key={i} transform={`translate(${x} ${y})`} className="hazard">
-            <path d="m0-15 15 15-15 15-15-15Z" />
-            <text y="5" textAnchor="middle">
-              ?
-            </text>
-          </g>
-        ))}
-        <g transform="translate(620 220)" className="objective-marker">
-          <circle r="32" />
-          <circle r="24" />
-          <path d="M-42 0H42M0-42V42" />
-          <text y="-48" textAnchor="middle">
-            {game?.mission?.target || 'GARRISON'}
-          </text>
-        </g>
-        <g transform="translate(100 470)" className="camp-marker">
-          <circle r="10" />
-          <text x="-35" y="34">
-            BASE CAMP
-          </text>
-        </g>
-        <text x="100" y="230" className="terrain-text" transform="rotate(-24 100 230)">
-          D R A G O V A Š U M A
-        </text>
-        <text x="570" y="480" className="terrain-text" transform="rotate(18 570 480)">
-          SOKOL RIVER
-        </text>
-        {(game?.players || []).map((p, i) => {
-          const r = routes.findIndex((r) => r.id === p.route);
-          const mid = r === 0 ? [330, 350] : r === 1 ? [310, 170] : [440, 425];
-          const start = [100 + i * 9, 470 + i * 4];
-          const t = progress;
-          const x = (1 - t) * (1 - t) * start[0] + 2 * (1 - t) * t * mid[0] + t * t * 620;
-          const y = (1 - t) * (1 - t) * start[1] + 2 * (1 - t) * t * mid[1] + t * t * 220;
-          return (
-            <g key={p.id} transform={`translate(${x} ${y})`} className="player-marker">
-              <circle r="10" fill={p.color} />
-              <text y="4" textAnchor="middle">
-                {i + 1}
-              </text>
-            </g>
-          );
-        })}
-        <g transform="translate(735 67)" className="compass">
-          <path d="m0-22 8 32-8-5-8 5Z" />
-          <text y="-31" textAnchor="middle">
-            N
-          </text>
-        </g>
-        <g className="scale">
-          <path d="M35 520v8h100v-8m-50 0v8" />
-          <text x="35" y="547">
-            0
-          </text>
-          <text x="110" y="547">
-            500 M
-          </text>
-        </g>
-      </svg>
-      <div className="map-bottomline">
-        <span>
-          <i /> {night ? 'LIVE FIELD POSITIONS' : 'RECONNAISSANCE · UNVERIFIED'}
-        </span>
-        <span>43° 18′ N / 17° 42′ E</span>
-      </div>
-      {night && <div className="radar-sweep" />}
-    </div>
-  );
-}
-
 function App() {
   const isPhone = location.pathname.startsWith('/play');
   const storageKey = isPhone ? 'druze-player' : 'druze-host';
@@ -314,6 +152,18 @@ function App() {
     }
     lastEvent.current = signal;
   }, [signal, sound]);
+  useLayoutEffect(() => {
+    if (!isPhone) window.scrollTo(0, 0);
+  }, [isPhone, game?.phase]);
+  const assigned = game?.me?.assignment?.role;
+  const outcome = game?.lastEncounterResult;
+  useEffect(() => {
+    if (!isPhone || !navigator.vibrate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (signal && assigned && assigned !== 'support') navigator.vibrate(45);
+    else if (!signal && outcome && game.serverNow - outcome.at < 1000) {
+      navigator.vibrate(!outcome.success ? [40, 55, 40] : outcome.final ? 160 : 25);
+    }
+  }, [isPhone, signal, assigned, outcome?.id]);
   async function host() {
     if (!sound) toggleSound();
     setBusy(true);
@@ -350,7 +200,7 @@ function App() {
   const clockNow = game?.paused ? game.serverNow : now;
   const joinUrl = `${joinOrigin}/play?room=${game?.code || ''}`;
   return (
-    <div className={`app ${isPhone ? 'phone-app' : ''} ${['NIGHT_ACTION','TRAINING'].includes(game?.phase) ? 'night-mode' : ''}`}>
+    <div data-phase={game?.phase} className={`app ${isPhone ? 'phone-app' : ''} ${['NIGHT_ACTION','TRAINING'].includes(game?.phase) ? 'night-mode' : ''}`}>
       <header className="topbar">
         <a className="brand" href="/" aria-label="Druže home">
           <Star />
@@ -452,7 +302,7 @@ function App() {
           <Landing host={host} fast={fast} setFast={setFast} busy={busy || !connected} />
         )
       ) : isPhone ? (
-        <Phone game={game} request={request} now={clockNow} leave={leave} />
+        <Phone Debrief={Debrief} game={game} request={request} now={clockNow} leave={leave} />
       ) : (
         <Host
           game={game} sound={sound} toggleSound={toggleSound}
@@ -613,6 +463,9 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
   const offline = game.players.filter(p => !p.connected);
   const training = game.phase === 'TRAINING';
   const result = recentEncounterResult(game, now);
+  const finale = game.missionIndex === 1 && game.lastEncounterResult?.final && game.lastEncounterResult;
+  // A successful demolition and a successful mission aren't necessarily the same.
+  const cinematic = finale && (night || (debrief && now < finale.at + 3600));
   const ready = game.players.length >= 4 && game.players.every((p) => p.ready && p.connected);
   const [copied, setCopied] = useState(false);
   async function copy() {
@@ -626,6 +479,11 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
   }
   return (
     <main className={`host-page ${game.event ? 'encounter-active' : ''}`}>
+      {cinematic && <div className={`cinematic ${finale.success ? 'demolished' : 'intact'}`} role="status">
+        <TacticalMap game={game} now={now} ending={finale.success ? 'success' : 'failure'} />
+        <strong>{finale.success ? 'The line is broken.' : 'The train got through.'}</strong>
+        <span>{finale.success ? 'ZADATAK IZVRŠEN' : finale.reason} / {game.mission.location}</span>
+      </div>}
       {game.deadline != null && offline.length > 0 && !game.paused && <div className="offline-notice" role="status">
         Radio contact lost: {offline.map(p=>p.name).join(', ')}. Clock still running.
         <button className="text-link" disabled={!connected} onClick={() => request('pause')}>Pause to reconnect</button>
@@ -722,7 +580,9 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                     const p = game.players[i];
                     return (
                       <div className={`roster-slot ${p ? 'occupied' : ''}`} key={p?.id || i}>
-                        <span className="roster-number" style={p ? { color: p.color } : {}}>
+                        {p && <Portrait index={i} />}
+                        <span className="roster-number" style={p ? { borderColor: p.color } : {}}>
+                          {p && <Insignia index={i} />}
                           {String(i + 1).padStart(2, '0')}
                         </span>
                         {p ? (
@@ -772,16 +632,17 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
             </section>
           ) : (
             <>
-              <div className="stage-strip">
+              {!night && <div className="stage-strip">
                 {['BRIEFING', 'DAY_PLANNING', 'NIGHT_ACTION', 'DEBRIEF'].map((p, i) => (
                   <span className={game.phase === p ? 'active' : ''} key={p}>
                     <b>0{i + 1}</b> {phases[p]}
                   </span>
                 ))}
-              </div>
-              <div className="operation-layout">
-                <section>
-                  <TacticalMap game={game} />
+              </div>}
+              <div className="operation-layout" key={game.phase}>
+                {game.phase === 'BRIEFING' ? <section className="dispatch-art"><Poster missionIndex={game.missionIndex} /></section> :
+                <section className="map-panel">
+                  <TacticalMap game={game} now={now} />
                   <div className="map-legend">
                     {game.mission.routes.map((r) => (
                       <span key={r.id}>
@@ -789,11 +650,13 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                       </span>
                     ))}
                   </div>
-                </section>
+                </section>}
                 <aside className="operations-sidebar">
                   {game.phase === 'BRIEFING' ? (
                     <>
+                      <div className="dispatch-seal">POVJERLJIVO</div>
                       <Label>COMMAND DISPATCH / {game.mission.date}</Label>
+                      <p>{game.mission.location}</p>
                       <h2>{game.mission.subtitle}</h2>
                       <p className="brief-objective">{game.mission.objective}</p>
                       <div className="paper-note">
@@ -823,7 +686,7 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                           const p = game.players.find((p) => p.gear === g.id);
                           return (
                             <div className={`gear-tile ${p ? 'claimed' : ''}`} key={g.id}>
-                              <span>{g.icon}</span>
+                              <GearArt id={g.id} />
                               <div>
                                 <strong>{g.name}</strong>
                                 <small>{p?.name || 'Available'}</small>
@@ -849,7 +712,7 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                       {game.event ? (
                         <LiveEvent game={game} now={now} />
                       ) : result ? (
-                        <EncounterResult result={result} />
+                        <EncounterResult result={result} players={game.players} />
                       ) : (
                         <div className="quiet-field">
                           <span>⌖</span>
@@ -857,18 +720,17 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                           <p>Watch your phones. The next obstacle could arrive at any moment.</p>
                         </div>
                       )}
-                      <SquadStatus game={game} />
-                      <div className="field-log">
-                        <Label>FIELD LOG</Label>
-                        {game.log.slice(0, 3).map((entry, i) => (
-                          <p key={`${entry.at}-${i}`} className={entry.text.startsWith('FAILED') ? 'red' : ''}>
-                            {entry.text}
-                          </p>
-                        ))}
-                      </div>
+
                     </>
                   )}
                 </aside>
+                {night && <div className="field-strip">
+                  <SquadStatus game={game} />
+                  <div className="field-log">
+                    <Label>FIELD LOG</Label>
+                    <p className={game.log[0]?.text.startsWith('FAILED') ? 'red' : ''}>{game.log[0]?.text}</p>
+                  </div>
+                </div>}
               </div>
             </>
           )}
@@ -886,10 +748,13 @@ function LiveEvent({ game, now }) {
   const flare = game.players.find(p => p.gear === 'flare_gun' && !p.used);
   const roles = hold ? e.participants.map(id => [id, e.holds.includes(id) ? '✓ HOLDING' : 'WAITING'])
     : [[e.operator,'OPERATOR'], [e.reader,'INTEL READER'], [e.verifier,'VERIFIER'], [lookoutFor(game)?.id,'LOOKOUT']];
-  return <div className={`live-event ${e.stage === 'detonation' ? 'final-hold' : ''}`}>
+  const remaining = e.deadline - now;
+  const windowMs = (game.phase === 'TRAINING' ? 45000 : 14000) * game.speed;
+  return <div key={`${e.id}:${e.stage}`} className={`live-event ${e.stage === 'detonation' ? 'final-hold' : ''}`}
+    style={{'--remaining': Math.min(1, Math.max(0, remaining / windowMs)), '--signal': remaining <= 3000 ? 'var(--danger)' : remaining <= 7000 ? '#ffa05a' : 'var(--amber)'}}>
     <Clock deadline={e.deadline} now={now} compact />
     <Label><span className="live-dot" /> {game.phase === 'TRAINING' ? 'PRACTICE / RADIO CONTACT' : hold ? `${e.holds.length} / ${e.participants.length} HOLDING` : 'OBSTACLE IN PROGRESS'}</Label>
-    <h2>{e.title}</h2><p>{e.prompt}</p>
+    <h2>{e.title}</h2><div className="fuse" /><p>{e.prompt}</p>
     <div className="event-assignments">
       {roles.filter(([id]) => id).map(([id,label]) => {
         const player = game.players.find(p => p.id === id);
@@ -905,7 +770,8 @@ function SquadStatus({ game }) {
   return (
     <div className="squad-status">
       {game.players.map((p, i) => (
-        <div key={p.id}>
+        <div key={p.id} className={[game.event?.operator,game.event?.reader,game.event?.verifier,...(game.event?.participants || [])].includes(p.id) ? 'on-duty' : ''}>
+          <Insignia index={i} />
           <span className="player-dot" style={{ background: p.color }}>
             {i + 1}
           </span>
@@ -919,269 +785,6 @@ function SquadStatus({ game }) {
         </div>
       ))}
     </div>
-  );
-}
-
-function Debrief({ game, now, leave, request, phone = false }) {
-  const result = game.results[game.missionIndex];
-  const final = game.missionIndex === 1;
-  if (!result) return null;
-  const mvp = [...game.players].sort((a, b) => b.contributions - a.contributions)[0];
-  return (
-    <section className={`debrief ${phone ? 'phone-debrief' : ''}`}>
-      <div className="newspaper">
-        <div className="newspaper-top">
-          THE FREE YUGOSLAV <span>RESISTANCE EDITION / SEPTEMBER 1943</span>
-        </div>
-        <Label>{final ? 'SPECIAL DISPATCH FROM THE SOKOL RIVER' : 'REPORT FROM KOVAČEVAC'}</Label>
-        <h2>
-          {final
-            ? result.success
-              ? 'THE LINE IS BROKEN.'
-              : 'THE TRAIN GETS THROUGH.'
-            : result.success
-              ? 'GARRISON RAID A SUCCESS.'
-              : 'A COSTLY NIGHT AT THE GARRISON.'}
-        </h2>
-        <p className="newspaper-deck">
-          {final
-            ? result.success
-              ? 'Partisan squad destroys the iron viaduct. Enemy supplies will not reach the front.'
-              : 'The bridge still stands. The resistance will remember those who tried.'
-            : result.success
-              ? 'Explosives and radio codes secured. The viaduct team will have an advantage tomorrow.'
-              : 'The squad regroups. Enemy command is on alert; the next operation starts at +25 alert.'}
-        </p>
-        <div className="score-grid">
-          <div>
-            <strong>{result.score}</strong>
-            <Label>MISSION SCORE</Label>
-          </div>
-          <div>
-            <strong>
-              {result.cleared}/{result.total}
-            </strong>
-            <Label>OBSTACLES CLEARED</Label>
-          </div>
-          <div>
-            <strong>{result.alert}%</strong>
-            <Label>FINAL ALERT</Label>
-          </div>
-          <div>
-            <strong>{result.wounded}</strong>
-            <Label>WOUNDED</Label>
-          </div>
-        </div>
-        <p className="result-reason">
-          {!result.objective
-            ? 'The final objective was not secured.'
-            : result.alert >= 100
-              ? 'The objective was reached, but full alert prevented extraction.'
-              : !result.success
-                ? 'Too few obstacles cleared to secure the operation.'
-                : 'Objective secured. Squad extracted.'}
-        </p>
-        {final && (
-          <div className="mvp-line">
-            <Star />
-            <div>
-              <Label>COMRADE OF THE CAMPAIGN</Label>
-              <h3>
-                {mvp?.name} <small>{mvp?.contributions} successful actions</small>
-              </h3>
-              <p>Campaign score: {game.results.reduce((sum, r) => sum + r.score, 0)} · No one wins alone.</p>
-            </div>
-          </div>
-        )}
-        {final && <div className="commendations">
-          {result.commendations.filter(c => !phone || c.playerId === game.me.id).map(c => <article key={c.playerId}>
-            <Label>★ {game.players.find(p => p.id === c.playerId)?.name}</Label><h3>{c.title}</h3><p>{c.description}</p>
-          </article>)}
-        </div>}
-      </div>
-      {final ? (
-        <div className="rematch-actions">
-          <p>{phone ? 'Stay connected if you want to play again.' : 'Save your playtest report before starting a new campaign.'}</p>
-          {!phone && <button className="button primary" onClick={() => request('rematch')}>Play again with this squad <Arrow /></button>}
-          <button className="text-link" onClick={leave}>{phone ? 'Leave operation' : 'Back to command'} <Arrow /></button>
-        </div>
-      ) : (
-        <div className="next-mission">
-          <Label>UP NEXT / OPERATION: IRON VIADUCT</Label>
-          <p>
-            Catch your breath. Next briefing in <Clock deadline={game.deadline} now={now} compact />
-          </p>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function Phone({ game, request, now, leave }) {
-  const me = game.me;
-  const [route, setRoute] = useState('');
-  const [gear, setGear] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const night = ['NIGHT_ACTION','TRAINING'].includes(game.phase);
-  const eventId = game.event?.id;
-  const owner = gear && game.players.find(p => p.id !== me?.id && p.gear === gear);
-  const resultId = game.lastEncounterResult?.id;
-  useEffect(() => {
-    setRoute('');
-    setGear('');
-  }, [game.missionIndex]);
-  useLayoutEffect(() => {
-    if (me) window.scrollTo(0, 0);
-  }, [game.phase, me?.locked, eventId, game.event?.stage, resultId]);
-  if (!me)
-    return (
-      <main className="phone-main">
-        <p>Restoring your field controller…</p>
-      </main>
-    );
-  async function lock() {
-    setSubmitting(true);
-    if (me.locked) { setRoute(me.route); setGear(me.gear); }
-    await request('plan', me.locked ? { lock: false } : { route, gear, lock: true });
-    setSubmitting(false);
-  }
-  return (
-    <main className="phone-main">
-      {night && <NightController game={game} request={request} now={now} />}
-      <div className="phone-identity">
-        <span className="identity-star" style={{ color: me.color }}>
-          <Star />
-        </span>
-        <div>
-          <Label>COMRADE</Label>
-          <h2>{me.name}</h2>
-        </div>
-        <span className="identity-number">0{game.players.findIndex((p) => p.id === me.id) + 1}</span>
-      </div>
-      {!(game.phase === 'DEBRIEF' && game.missionIndex === 1) && <ScreenAwake />}
-      {night ? null : game.phase === 'OVERVIEW' ? (
-        <section className="phone-waiting">
-          <div className="big-star">
-            <Star />
-          </div>
-          <Label>BEFORE MISSION 01</Label>
-          <h1>{game.trainingResult === 'completed' ? 'Radio contact established.' : 'Look at the shared screen.'}</h1>
-          <p>
-            Read the field guide with your squad. Keep this phone open; your host will start the mission when everyone’s ready.
-          </p>
-        </section>
-      ) : game.phase === 'LOBBY' ? (
-        <section className="phone-waiting">
-          <div className="big-star">
-            <Star />
-          </div>
-          <Label>CONTACT ESTABLISHED</Label>
-          <h1>You’re in.</h1>
-          <p>
-            The squad is assembling.
-            <br />
-            {game.players.length} of 6 comrades have answered.
-          </p>
-          <button
-            className={`button ${me.ready ? 'secondary' : 'primary'}`}
-            onClick={() => request('ready', { ready: !me.ready })}
-          >
-            {me.ready ? '✓ Ready for orders' : 'I’m ready'} <Arrow />
-          </button>
-          <p className="field-note">
-            {me.ready
-              ? 'Keep this screen open. Your host will show the field guide next.'
-              : 'Ready up when you can see the shared screen and hear your comrades.'}
-          </p>
-          <button className="text-link muted" onClick={leave}>
-            Disconnect controller
-          </button>
-        </section>
-      ) : game.phase === 'BRIEFING' ? (
-        <section className="phone-briefing">
-          <Label>OPERATION 0{game.missionIndex + 1} / BRIEFING</Label>
-          <h1>{game.mission.title}</h1>
-          <p>{game.mission.objective}</p>
-          <div className="paper-note">
-            <Label>LOOK AT THE SHARED SCREEN</Label>
-            <p>Your private intel arrives when the briefing ends. Don’t make a plan without your squad.</p>
-          </div>
-          <Clock deadline={game.deadline} now={now} />
-        </section>
-      ) : game.phase === 'DAY_PLANNING' ? (
-        <section>
-          <div className="phone-section-heading">
-            <Label>{game.reviewing ? 'FINAL REVIEW / NIGHTFALL IN' : 'DAY PLANNING'}</Label>
-            <Clock deadline={game.deadline} now={now} compact />
-          </div>
-          {me.locked ? <div className="locked-loadout">
-            <Label>LOADOUT LOCKED ✓</Label>
-            <h2>{routeName(me.route)}</h2><p>{gearName(me.gear)}</p>
-            <button className="button secondary" disabled={submitting} onClick={lock}>Unlock route & gear</button>
-            <p className="field-note">Check the squad plan on the TV before nightfall.</p>
-          </div> : <h1>Your piece<br />of the puzzle.</h1>}
-          <div className="intel-stack">
-            <Label>PRIVATE INTEL / READ ALOUD</Label>
-            {me.clues.map((clue, i) => (
-              <div className="intel-card" key={clue}>
-                <span>0{i + 1}</span>
-                <p>{clue}</p>
-              </div>
-            ))}
-          </div>
-          {!me.locked && (
-            <>
-              <Label>01 / CHOOSE YOUR ROUTE</Label>
-              <div className="route-options">
-                {game.mission.routes.map((r) => (
-                  <button className={route === r.id ? 'selected' : ''} key={r.id} onClick={() => setRoute(r.id)}>
-                    <b>{r.label}</b>
-                    <span>
-                      {r.name}
-                      <small>{r.risk}</small>
-                    </span>
-                    <span>{route === r.id ? '●' : '○'}</span>
-                  </button>
-                ))}
-              </div>
-              <Label>02 / CLAIM YOUR GEAR</Label>
-              <div className="gear-options">
-                {game.gearPool.map((g) => {
-                  const owner = game.players.find((p) => p.gear === g.id && p.id !== me.id);
-                  return (
-                    <button
-                      key={g.id}
-                      disabled={Boolean(owner)}
-                      className={gear === g.id && !owner ? 'selected' : ''}
-                      onClick={() => setGear(g.id)}
-                    >
-                      <span className="gear-icon">{g.icon}</span>
-                      <span>
-                        <b>{g.name}</b>
-                        <small>{owner ? `Carried by ${owner.name}` : g.desc}</small>
-                      </span>
-                      <span>{gear === g.id && !owner ? '●' : '○'}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {owner && <p role="alert" className="red">{owner.name} claimed {gearName(gear)}. Choose another item.</p>}
-              <button
-                className="button primary sticky-action"
-                disabled={!route || !gear || submitting || Boolean(owner)}
-                onClick={lock}
-              >
-                Lock route & gear <span>✓</span>
-              </button>
-              <p className="field-note">You can unlock until nightfall. Unclaimed loadouts are assigned automatically when time runs out.</p>
-            </>
-          )}
-        </section>
-      ) : (
-        <Debrief game={game} now={now} leave={leave} phone />
-      )}
-      {game.speed < 1 && <div className="drill-tag">QUICK DRILL · HOLD FOR 0.6s</div>}
-    </main>
   );
 }
 

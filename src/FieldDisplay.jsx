@@ -12,8 +12,10 @@ function Label({ children }) {
   return <div className="eyebrow">{children}</div>;
 }
 function Clock({ deadline, now, compact = false }) {
+  const remaining = deadline - now;
+  const level = remaining <= 3000 ? 'critical' : remaining <= 7000 ? 'urgent' : '';
   return (
-    <span className={`clock ${compact ? 'compact' : ''} ${deadline - now < 15000 ? 'urgent' : ''}`}>{mmss(deadline - now)}</span>
+    <span className={`clock ${compact ? 'compact' : ''} ${level}`}>{mmss(remaining)}</span>
   );
 }
 
@@ -27,12 +29,14 @@ function recentEncounterResult(game, now) {
   return !game.event && result && now < result.at + 4000 ? result : null;
 }
 
-function EncounterResult({ result }) {
+function EncounterResult({ result, players = [] }) {
+  const victim = players.find(p => p.id === result.woundedPlayerId);
   return (
     <div className={`encounter-result ${result.success ? 'cleared' : 'failed'}`} role="status">
       <Label>{result.success ? '✓ Cleared' : '× Failed'}</Label>
       <h2>{result.title}</h2>
       {result.reason && <p>{result.reason}</p>}
+      {!result.success && <p className="casualty">+{result.alertPenalty}% enemy alert{victim && ` · ✚ ${victim.name} wounded`}</p>}
     </div>
   );
 }

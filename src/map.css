@@ -1,0 +1,126 @@
+.tactical-map.survey {
+  --map-bg: #e5dfc5;
+  --pine: #617849;
+  --river: #9bbcb2;
+  --water: #517f7d;
+  --roof: #9f6044;
+  --lamp: #b2653b;
+  --mark: #9e392b;
+  color: #455b46;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  background: radial-gradient(ellipse, transparent 50%, #61442320), var(--map-bg);
+}
+.tactical-map.survey.night {
+  --map-bg: #1d302d;
+  --pine: #739674;
+  --river: #315858;
+  --water: #75a6a1;
+  --roof: #d6a67b;
+  --lamp: #ffda8d;
+  --mark: #ffab81;
+  color: #b0bea0;
+  background: radial-gradient(ellipse, transparent 45%, #07161680), var(--map-bg);
+  flex: 1 1 auto;
+  min-height: 300px;
+}
+.map-panel:has(> .survey.night), .operation-layout > section:has(> .survey.night) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-self: stretch;
+}
+.survey .map-topline, .survey .map-bottomline {
+  z-index: 2;
+  background: var(--map-bg);
+  flex: none;
+}
+.survey.night .map-bottomline i { background: #fad193; }
+.tactical-map.survey > svg { overflow: visible; margin: auto; }
+.host-page .tactical-map.survey.night > svg, .tactical-map.survey.night > svg {
+  flex: 1 1 0;
+  min-height: 236px;
+  max-height: none;
+  height: 0;
+}
+.tactical-map.survey.finale > svg { overflow: hidden; height: auto; min-height: 0; max-height: none; }
+.survey .survey-notes, .survey .scale text, .survey .compass text, .survey .camp-marker text {
+  font: 600 14px var(--mono);
+  letter-spacing: 1px;
+  stroke: var(--map-bg);
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+.survey .survey-notes { opacity: .82; }
+.survey .objective-marker :is(path, circle) { stroke: var(--mark); stroke-width: 2.5; }
+.survey .objective-marker text {
+  font: 700 19px var(--mono);
+  stroke: var(--map-bg);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  fill: var(--mark);
+}
+.survey .survey-road { color: #935524; }
+.survey .survey-ridge { color: #405d2c; }
+.survey .survey-river { color: #215e67; }
+.survey.night .survey-road { color: #ffca7d; }
+.survey.night .survey-ridge { color: #b7d989; }
+.survey.night .survey-river { color: #8de1dc; }
+.survey .survey-route .route-path { stroke: currentColor; stroke-width: 4; stroke-dasharray: 10 6; }
+.survey .map-route-label rect { stroke-width: 2; }
+.survey .map-route-label text { font: 600 15px var(--mono); }
+.survey .player-marker text { font: 700 21px var(--mono); fill: #152723; }
+.survey .player-marker .counter-label { font: 600 16px var(--mono); fill: #fff6dc; }
+.survey .player-marker .active-ring {
+  stroke: #ffe49c;
+  stroke-width: 4;
+  stroke-dasharray: 29 10;
+  animation: survey-ring 2s linear infinite;
+}
+.survey-flow { animation: survey-current 8s linear infinite; }
+.survey-train { animation: survey-approach 24s linear infinite; transform: translateX(-175px); }
+.survey-beam { animation: survey-sweep 1.8s ease-in-out alternate infinite; }
+.survey-tracer { animation: survey-shot .7s linear infinite; }
+.survey-signal { animation: survey-radio 1.8s ease-out infinite; }
+.survey-flare { animation: survey-lift 4s ease-out both; }
+.tactical-map.survey.survey-paused * { animation-play-state: paused; }
+@keyframes survey-current { to { stroke-dashoffset: -76; } }
+@keyframes survey-ring { to { stroke-dashoffset: -78; } }
+@keyframes survey-approach { from { transform: translateX(-720px); } to { transform: translateX(-110px); } }
+@keyframes survey-sweep { from { transform: rotate(-22deg); } to { transform: rotate(22deg); } }
+@keyframes survey-shot { to { stroke-dashoffset: -200; } }
+@keyframes survey-radio { from { transform: scale(.5); } to { transform: scale(2.2); opacity: 0; } }
+@keyframes survey-lift {
+  0% { transform: translate(-45px, 170px) scale(.1); }
+  30% { transform: translateY(-65px); }
+  100% { transform: translate(45px, -25px); opacity: 0; }
+}
+.iron-crossing { animation: iron-cross 3.5s linear both; }
+.iron-left, .iron-right, .iron-pier { animation: iron-fall 1.65s .68s cubic-bezier(.55,0,.9,.6) both; }
+.iron-left { --tilt: 58deg; }
+.iron-right { --tilt: -58deg; transform-origin: 150px 0; }
+.iron-flash { animation: iron-light .68s .48s ease-out both; }
+.iron-smoke { animation: iron-rise 2.25s ease-out both; }
+@keyframes iron-cross { from { transform: translateX(-40px); } to { transform: translateX(940px); } }
+@keyframes iron-fall {
+  65% { transform: rotate(var(--tilt, 0deg)) translateY(14px); }
+  100% { transform: translateY(180px) rotate(var(--tilt, 0deg)); opacity: 0; }
+}
+@keyframes iron-light {
+  0% { opacity: 0; transform: scale(.1); }
+  20% { opacity: .98; }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+@keyframes iron-rise {
+  0% { opacity: 0; transform: scale(.3); }
+  38% { opacity: .9; }
+  100% { opacity: .48; transform: translate(32px, -119px) scale(1.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tactical-map.survey * { animation: none !important; }
+  .survey .iron-crossing { transform: translateX(460px); }
+  .survey.success :is(.iron-left,.iron-right,.iron-pier,.iron-flash) { display: none; }
+  .survey.success .iron-smoke { opacity: .55; transform: translateY(-65px); }
+}

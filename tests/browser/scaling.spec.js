@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('six phones cooperate on a calibration with a second reader and lookout',async({browser,page:host},info)=>{
   const contexts=[];const phones=[];const errors=[];
+  await host.setViewportSize({width:1366,height:768});
   await host.goto('/tv');await host.getByLabel('Quick drill').check();
   await host.getByRole('button',{name:'Establish an operation'}).click();
   const code=await host.locator('.room-code').innerText();
@@ -38,14 +39,15 @@ test('six phones cooperate on a calibration with a second reader and lookout',as
   await expect(transmit).toBeInViewport({ratio:1});
   await expect(transmit).toBeDisabled();
   await expect(op.locator('.cover-status')).toContainText(`Waiting for ${lookoutName}`);
+  // The lookout and operator work concurrently in the 2.8s quick-drill window.
+  const hold=phones[lookout].locator('.hold-button');
+  await expect(hold).toBeInViewport({ratio:1});
+  const box=await hold.boundingBox();await phones[lookout].mouse.move(box.x+box.width/2,box.y+box.height/2);await phones[lookout].mouse.down();
   await op.locator('#pin').fill(pin);
   await op.locator('#frequency').evaluate((input,value)=>{
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,String(value));
     input.dispatchEvent(new Event('input',{bubbles:true}));
   },Math.round(frequency*10));
-  const hold=phones[lookout].locator('.hold-button');
-  await expect(hold).toBeInViewport({ratio:1});
-  const box=await hold.boundingBox();await phones[lookout].mouse.move(box.x+box.width/2,box.y+box.height/2);await phones[lookout].mouse.down();
   await expect(hold).toContainText('COVER SECURED');
   await phones[lookout].mouse.up();
   await expect(op.locator('.cover-status')).toContainText('Cover secured');
@@ -61,9 +63,12 @@ test('six phones cooperate on a calibration with a second reader and lookout',as
   await expect(host.locator('.alert-heading strong')).toHaveText('0%');
   for(const p of phones) { await expect(p.getByRole('alert')).toHaveCount(0);expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy(); }
   expect(errors).toEqual([]);
+  await expect(host.locator('.field-strip .squad-status')).toBeInViewport({ratio:1});
   await host.screenshot({path:info.outputPath('six-player-night.png'),fullPage:true});
   await expect(op.locator('.phone-idle')).toBeVisible();
   await expect(host.locator('.live-event')).toContainText('COURTYARD ALARM');
+  await expect(host.locator('.field-strip .squad-status')).toBeInViewport({ratio:1});
+  await host.screenshot({path:info.outputPath('six-player-live.png')});
   for(const screen of [host,op]) {
     const result=screen.locator('.encounter-result.failed');
     await expect(result).toContainText('COURTYARD ALARM');

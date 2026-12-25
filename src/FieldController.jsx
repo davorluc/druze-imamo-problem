@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GEAR } from '../shared/content.js';
+import { GearArt } from './Art.jsx';
 import { Label, Clock, EncounterResult, lookoutFor, recentEncounterResult, routeName, gearName } from './FieldDisplay.jsx';
 import './field.css';
 
@@ -16,7 +16,7 @@ export function NightController({ game, request, now }) {
   </button>;
 
   return <section className={`phone-night field-controller${training ? ' field-training night-mode' : ''}`}>
-    {result ? <EncounterResult result={result} /> : <MiniGame key={`${event?.id || 'idle'}:${event?.stage || event?.type}`}
+    {result ? <EncounterResult result={result} players={players} /> : <MiniGame key={`${event?.id || 'idle'}:${event?.stage || event?.type}`}
       game={game} request={request} now={now} training={training} emergency={missing && <div className="flare-call" role="alert">
         <strong>Required equipment missing</strong>
         {event.final || !carrier || carrier.used ? <p>Emergency bypass unavailable.</p> : flare || <p>Call for {carrier.name} to fire the emergency flare now!</p>}
@@ -25,7 +25,7 @@ export function NightController({ game, request, now }) {
       <div className="phone-section-heading"><Label>NIGHT / {routeName(me.route)}</Label><Clock deadline={game.deadline} now={now} compact /></div>
       <div className="phone-alert"><span>ENEMY ALERT</span><b>{game.alert}%</b></div>
       {me.wounded && <div className="wounded-notice">✚ You are wounded. You can still act. {!medic ? 'No medic in the squad.' : medic.used ? 'Treatment spent.' : medic.id === me.id ? 'You can treat yourself.' : `Ask ${medic.name} for treatment.`}</div>}
-      <div className="phone-loadout"><Label>YOUR EQUIPMENT</Label><strong>{GEAR.find(g => g.id === me.gear)?.icon} {gearName(me.gear)}</strong>
+      <div className="phone-loadout"><Label>YOUR EQUIPMENT</Label><strong><GearArt id={me.gear} /> {gearName(me.gear)}</strong>
         {!missing && flare}
         {me.gear === 'medkit' && (me.used ? <p>Treatment spent.</p> : <>
           <p>One field treatment available. {players.some(p => p.wounded) ? 'Select a wounded comrade.' : 'No one is wounded.'}</p>
@@ -62,6 +62,59 @@ function MiniGame({ game, request, now, training, emergency }) {
   </div>;
 }
 
+function pulse(pattern = 10) {
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate?.(pattern);
+}
+
+// The request layer owns the error message; echo a rejected action on the instrument.
+function useFault() {
+  const [fault, setFault] = useState(false);
+  useEffect(() => {
+    if (!fault) return;
+    const timer = setTimeout(() => setFault(false), 650);
+    return () => clearTimeout(timer);
+  }, [fault]);
+  return [fault, () => { setFault(true); pulse([28, 50, 28]); }];
+}
+
+function Wire({ color, selected, onSelect }) {
+  const cable = selected ? 'M9 21 C34 21 48 4 74 12 M106 30 C132 38 146 21 171 21' : 'M9 21 C80 -9 100 51 171 21';
+  return <button aria-label={`Select ${color} wire`} aria-pressed={selected} className={`wire ${color}${selected ? ' cut' : ''}`} onClick={onSelect}>
+    <svg viewBox="0 0 180 42" aria-hidden="true" fill="none">
+      {selected && <g stroke="#fda662" strokeWidth="2"><path d="M72 10l14 3m-14 0 12 4m-12-1 10 4M108 32l-14-3m14 0-12-4m12 1-10-4" /></g>}
+      <path d={cable} stroke="#080d0b" strokeWidth="15" />
+      <path d={cable} stroke="currentColor" strokeWidth="12" />
+      <path d={cable} stroke="#0005" strokeWidth="4" transform="translate(0 4)" />
+      <path d={cable} stroke="#fff7" strokeWidth="2" transform="translate(0 -3)" />
+      {[9,171].map(cx => <g key={cx}><circle cx={cx} cy="21" r="8" fill="#a49266" stroke="#141711" strokeWidth="2" /><path d={`M${cx-4} 24l8-6`} stroke="#352e21" strokeWidth="3" /></g>)}
+    </svg>
+    <b>{selected && '✓ '}{color.toUpperCase()}</b>
+  </button>;
+}
+
+function Scope({ x, y }) {
+  return <div className="scope">
+    <svg viewBox="0 0 240 110" aria-hidden="true">
+      <circle cx="166" cy="26" r="16" fill="#e7eab5" />
+      <path fill="#798f70" d="M0 43l40-19 38 24 28-9 38 15 58-30 38 12v74H0Z" />
+      <path fill="#435f4c" d="M0 50l56 18 32-14 72 13 80-24v67H0Z" />
+      <g fill="#233d34" stroke="#233d34" strokeWidth="3">
+        <path d="M81 43h30L96 35ZM84 45h24v10H84Z" />
+        <path fill="none" d="M86 54l-6 31 26-30 5 30-25-30M96 36V20M0 70q65 17 117 4t123-6" />
+        <path stroke="#eadd93" strokeDasharray="4 3" d="M88 49h16" />
+        {[16,33,49,145,188,204,225].map(cx => <path key={cx} transform={`translate(${cx} ${cx%11})`} d="M0 42l-9 21h5l-9 14h26L4 63h5Z" />)}
+        <path d="M0 74q64 16 140 2t100 0v34H0Z" />
+      </g>
+      <g className="reticle" style={{ transform: `translate(${120+(x-5)*17}px, ${55-(y-5)*8}px)` }} fill="none" stroke="#fff2ae">
+        <circle r="15" /><circle r="2" fill="#fff2ae" />
+        <path d="M-200 0h195M5 0h195M0-95v90M0 5v90" />
+        <path strokeWidth="5" strokeDasharray="1 7" d="M-40 0h34M8 0h34M0-40v34M0 8v34" />
+      </g>
+    </svg>
+    <small>W {x} / E {y}</small>
+  </div>;
+}
+
 function OperatorPanel({ game, request }) {
   const e = game.event;
   const lookout = lookoutFor(game);
@@ -71,30 +124,42 @@ function OperatorPanel({ game, request }) {
   const [y, setY] = useState(5);
   const [pin, setPin] = useState('');
   const [sending, setSending] = useState(false);
+  const [fault, reject] = useFault();
+  function tune(next, fine = false) {
+    if (fine || Math.floor(next / 10) !== Math.floor(frequency / 10)) pulse(6);
+    setFrequency(next);
+  }
   const needsPin = e.verifier || game.me.assignment.needsPin;
   const blocked = sending || (lookout && !e.lookoutDone) || (needsPin && pin.length !== 3) || (e.type === 'wire' && !value);
   async function submit(data) {
     if (blocked) return;
     setSending(true);
-    try { await request('act', { kind: 'submit', eventId: e.id, pin, ...data }); }
+    pulse(18);
+    try {
+      if (await request('act', { kind: 'submit', eventId: e.id, pin, ...data }) === null) reject();
+    }
     finally { setSending(false); }
   }
-  return <div className="machine-panel">
+  return <div className={`machine-panel${fault ? ' fault' : ''}`}>
+    <div className="instrument-plate" aria-hidden="true"><i className={`pilot${!blocked ? ' lit' : ''}`} />{fault ? 'CHECK INPUT' : sending ? 'SENDING' : blocked ? 'STANDBY' : 'READY'}</div>
     {e.type === 'wire' && <>
       <Label>SELECT A WIRE / THEN {e.final ? 'ARM' : 'DISABLE ALARM'}</Label>
-      <div className="wire-panel">{['red','blue','yellow','green'].map(color => <button aria-label={`Select ${color} wire`} aria-pressed={value === color} key={color} className={`wire ${color} ${value === color ? 'cut' : ''}`} onClick={() => setValue(color)}><span /><b>{color.toUpperCase()}</b><span>{value === color ? '✂' : '─'}</span></button>)}</div>
+      <div className="wire-panel">{['red','blue','yellow','green'].map(color => <Wire key={color} color={color} selected={value === color} onSelect={() => { pulse(14); setValue(color); }} />)}</div>
     </>}
     {e.type === 'radio' && <>
-      <div className="frequency-display">{(frequency/10).toFixed(1)} <small>MHz</small></div>
-      <label htmlFor="frequency">TUNE FREQUENCY</label>
-      <input id="frequency" type="range" min="400" max="500" value={frequency} aria-valuetext={`${(frequency/10).toFixed(1)} MHz`} onChange={ev => setFrequency(Number(ev.target.value))} />
-      <div className="range-labels"><span>40.0</span><span>50.0 MHz</span></div>
-      <div className="fine-tune"><button aria-label="Decrease frequency" disabled={frequency === 400} onClick={() => setFrequency(frequency-1)}>−</button><span>FINE TUNE / 0.1 MHz</span><button aria-label="Increase frequency" disabled={frequency === 500} onClick={() => setFrequency(frequency+1)}>+</button></div>
+      <div className="frequency-display">
+        <label htmlFor="frequency">TUNE FREQUENCY</label>
+        {(frequency/10).toFixed(1)} <small>MHz</small>
+        <div className="dial-scale" aria-hidden="true"><i style={{ left: `${frequency-400}%` }} /></div>
+        <div className="range-labels" aria-hidden="true">{[40,42,44,46,48,50].map(n => <span key={n}>{n}</span>)}</div>
+      </div>
+      <input id="frequency" type="range" min="400" max="500" value={frequency} aria-valuetext={`${(frequency/10).toFixed(1)} MHz`} onChange={ev => tune(Number(ev.target.value))} />
+      <div className="fine-tune"><button aria-label="Decrease frequency" disabled={frequency === 400} onClick={() => tune(frequency-1, true)}>−</button><span>FINE TUNE / 0.1 MHz</span><button aria-label="Increase frequency" disabled={frequency === 500} onClick={() => tune(frequency+1, true)}>+</button></div>
     </>}
     {e.type === 'sniper' && <>
-      <div className="scope"><span>⌖</span><small>W {x} / E {y}</small></div>
-      <label htmlFor="windage">WINDAGE / {x}</label><input id="windage" type="range" min="1" max="9" value={x} onChange={ev => setX(Number(ev.target.value))} />
-      <label htmlFor="elevation">ELEVATION / {y}</label><input id="elevation" type="range" min="1" max="9" value={y} onChange={ev => setY(Number(ev.target.value))} />
+      <Scope x={x} y={y} />
+      <label htmlFor="windage">WINDAGE / {x}</label><input id="windage" type="range" min="1" max="9" value={x} onChange={ev => { pulse(6); setX(Number(ev.target.value)); }} />
+      <label htmlFor="elevation">ELEVATION / {y}</label><input id="elevation" type="range" min="1" max="9" value={y} onChange={ev => { pulse(6); setY(Number(ev.target.value)); }} />
     </>}
     {needsPin && <div className="pin-row"><label htmlFor="pin">SECOND READER’S CODE</label>
       <input id="pin" inputMode="numeric" autoComplete="off" enterKeyHint="done" maxLength={3} value={pin} placeholder="000"
@@ -109,8 +174,28 @@ function OperatorPanel({ game, request }) {
     {e.type === 'wire' && <button className="button danger" disabled={blocked} onClick={() => submit({ value })}>{e.final ? 'Arm detonator' : 'Disable alarm'} <span aria-hidden="true">⚡</span></button>}
     {e.type === 'radio' && <button className="button primary" disabled={blocked} onClick={() => submit({ value: frequency })}>Transmit identification <span aria-hidden="true">↗</span></button>}
     {e.type === 'sniper' && <button className="button danger" disabled={blocked} onClick={() => submit({ x, y })}>Take the shot <span aria-hidden="true">⌖</span></button>}
-    {e.type === 'interrupt' && <><Label>RELAY THE ENEMY APPROACH DIRECTION</Label><div className="direction-grid">{['NORTH','EAST','SOUTH','WEST'].map(direction => <button className="button secondary" key={direction} disabled={blocked} onClick={() => submit({ value: direction })}>{direction}</button>)}</div></>}
+    {e.type === 'interrupt' && <><Label>RELAY THE ENEMY APPROACH DIRECTION</Label><div className="direction-grid">{['NORTH','EAST','SOUTH','WEST'].map(direction => <button className={`button secondary bearing-${direction}`} key={direction} disabled={blocked} onClick={() => submit({ value: direction })}>{direction}</button>)}</div></>}
   </div>;
+}
+
+function Searchlight() {
+  return <svg className="searchlight" viewBox="0 0 300 86" aria-hidden="true">
+    <path fill="#526652" d="M0 50l54-28 63 29 31-10 54 21 98-30v54H0Z" />
+    <path fill="#1a2a24" d="M0 60l61-16 81 20 88-12 70 13v21H0Z" />
+    <g stroke="#101d19" strokeWidth="4" fill="#101d19">
+      <path d="M32 24h28v10H32ZM28 19L46 9l18 10ZM34 34l-6 40 30-40 6 40-30-40" />
+      <path d="M0 72h300M0 81h300" />
+    </g>
+    <path className="light-beam" fill="#fff5a33d" d="M56 24L300 2v84L56 29Z" />
+    <circle cx="56" cy="26" r="4" fill="#fff5b9" />
+    <g className="sentry" fill="#101815" stroke="#101815" strokeLinecap="round">
+      <circle cx="152" cy="20" r="8" /><path d="M140 20q8-21 22-6Z" />
+      <path strokeWidth="15" d="M159 31l9 18" />
+      <path strokeWidth="7" fill="none" d="M162 34l-10 11-15-6M168 49l-17 6-6 17M167 50l7 16h16" />
+    </g>
+    <path fill="#101815" d="M94 86V58h18V47h23v39ZM180 86V55l26-10 8 13 30 8v20Z" />
+    <path stroke="#827e55" strokeWidth="2" d="M95 59h16m2-11h21m47 8 24-10" />
+  </svg>;
 }
 
 function HoldPanel({ game, request, now, detonation }) {
@@ -118,6 +203,7 @@ function HoldPanel({ game, request, now, detonation }) {
   const secured = e.type !== 'hold' && e.lookoutDone;
   const duration = 3000 * speed;
   const [holding, setHolding] = useState(false);
+  const [fault, reject] = useFault();
   const active = useRef(null);
   const waiting = e.participants.filter(id => !e.holds.includes(id));
   const together = !waiting.length && holding;
@@ -125,11 +211,16 @@ function HoldPanel({ game, request, now, detonation }) {
   const start = together ? Math.max(...Object.values(e.holdStartedAt)) : null;
   const progress = secured ? 1 : together && start != null ? Math.min(1, Math.max(0, (now - start) / duration)) : 0;
 
-  function press(source) {
+  async function press(source) {
     if (secured || active.current !== null) return;
     active.current = source;
     setHolding(true);
-    request('act', { kind: 'hold', eventId: e.id, down: true });
+    pulse(detonation ? 25 : 12);
+    const result = await request('act', { kind: 'hold', eventId: e.id, down: true });
+    if (result === null && active.current === source) {
+      release(source);
+      reject();
+    }
   }
   function release(source) {
     if (active.current === null || source !== active.current) return;
@@ -152,7 +243,7 @@ function HoldPanel({ game, request, now, detonation }) {
   const group = e.participants.length > 1;
   const remaining = Math.ceil((1 - progress) * duration / 100) / 10;
   return <>
-    <button className={`hold-button${holding ? ' holding' : ''}${secured ? ' secured' : ''}`} style={{ '--progress': progress }}
+    <button className={`hold-button${holding ? ' holding' : ''}${secured ? ' secured' : ''}${fault ? ' fault' : ''}`} style={{ '--progress': progress }}
       aria-pressed={holding} aria-disabled={secured} onContextMenu={ev => ev.preventDefault()}
       onPointerDown={ev => {
         if (ev.button !== 0 || active.current !== null || secured) return;
@@ -163,10 +254,12 @@ function HoldPanel({ game, request, now, detonation }) {
       onPointerUp={ev => release(ev.pointerId)} onPointerCancel={ev => release(ev.pointerId)} onLostPointerCapture={ev => release(ev.pointerId)}
       onKeyDown={ev => { if ([' ', 'Enter'].includes(ev.key)) { ev.preventDefault(); if (!ev.repeat) press(ev.key); } }}
       onKeyUp={ev => { if ([' ', 'Enter'].includes(ev.key)) { ev.preventDefault(); release(ev.key); } }} onBlur={() => release(active.current)}>
+      {detonation ? <i className="plunger" aria-hidden="true" /> : <Searchlight />}
       <span>{secured ? '✓ COVER SECURED' : detonation ? holding ? 'HOLD STEADY…' : 'HOLD TO DETONATE' : holding ? 'STAY DOWN…' : 'PRESS & HOLD'}</span>
       <small>{secured ? 'YOU CAN RELEASE' : progress === 1 ? 'KEEP HOLDING · CONFIRMING…' : `${remaining} SECONDS${group ? ' TOGETHER' : ''}`}</small>
     </button>
     {!secured && <div className="hold-feedback" role="status">
+      {group && <div className="relay-lamps" aria-hidden="true">{e.participants.map(id => <i key={id} className={`pilot${e.holds.includes(id) ? ' lit' : ''}`} />)}</div>}
       <strong>{group ? `${e.holds.length} / ${e.participants.length} comrades holding` : holding ? 'Holding cover…' : 'Ready to take cover'}</strong>
       {group && waiting.length > 0 && <p>Not holding: {waiting.map(id => players.find(p => p.id === id)?.name).join(', ')}</p>}
       <p className="field-note">{group ? 'Everyone must hold together. Releasing resets group progress.' : 'Keep holding until confirmed.'}</p>
