@@ -1,0 +1,81 @@
+.field-controller { overflow-wrap: anywhere; }
+.field-controller.field-training { padding: 12px; }
+.field-controller .machine-panel button { touch-action: manipulation; }
+.field-controller .machine-panel .button { gap: 8px; }
+.field-controller .machine-panel input[type=range] { height: 44px; }
+.field-controller .fine-tune { font-size: 10px; }
+.field-controller .frequency-display { margin-top: 0; font-variant-numeric: tabular-nums; }
+.field-controller .pin-row {
+  display: grid;
+  grid-template-columns: 1fr 6.5rem;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+}
+.field-controller .pin-row label { margin: 0; font-size: 10px; line-height: 1.5; }
+.field-controller #pin {
+  background: #27372a;
+  border-color: #71845b;
+  color: #f0e3b5;
+  font: 23px var(--mono);
+  text-align: center;
+  letter-spacing: 5px;
+  padding: 6px;
+  scroll-margin-block: 60px 100px;
+}
+.field-controller #pin::placeholder { color: #99a28b; }
+.field-controller .wire { padding: 0 4px; font-size: 11px; }
+.field-controller .wire.cut { box-shadow: inset 0 0 0 2px currentColor; }
+.field-controller .flare-call {
+  border: 2px solid var(--red);
+  background: #452922;
+  padding: 16px;
+  color: #ffe6bf;
+}
+.field-controller .flare-call strong { font: 600 26px var(--display); }
+.field-controller .flare-call p { margin: 8px 0 0; font-size: 17px; }
+.field-controller .flare-call .button { width: 100%; min-height: 64px; margin-top: 14px; background: #ad402e; font-size: 17px; }
+.field-controller .phone-loadout .button:hover { background: #344836; }
+
+/* The fill tracks the last confirmed press, never an individual CSS timer. */
+.field-controller .hold-button::before {
+  animation: none;
+  transform: scaleX(var(--progress));
+  transform-origin: left;
+  background: #92ad5d66;
+}
+.field-controller .hold-button.holding { border-color: #e6cf86; box-shadow: inset 0 0 18px #c4cb6844; }
+.field-controller .hold-button.secured { background: #304a30; border-color: #c9dda8; color: #fff; }
+.field-controller .hold-button small { font-size: 11px; }
+.field-controller .hold-feedback { text-align: center; }
+.field-controller .hold-feedback strong { font: 600 14px var(--mono); }
+.field-controller .hold-feedback p { margin: 6px 0; color: #edbf86; line-height: 1.4; }
+.field-controller .hold-feedback .field-note { color: var(--muted); font-size: 11px; }
+.field-controller .detonation .hold-button {
+  min-height: 156px;
+  border: 3px solid #ffb480;
+  border-radius: 12px;
+  background: repeating-linear-gradient(-45deg, #230e1033 0 10px, transparent 10px 20px), #9b3022;
+  box-shadow: 0 6px 0 #561d18, inset 0 0 0 6px #742319;
+  color: #fff3d1;
+  margin-bottom: 20px;
+}
+.field-controller .detonation .hold-button span { font-size: clamp(26px, 8vw, 38px); }
+.field-controller .detonation .hold-button.holding {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #561d18, 0 0 22px #eb572952, inset 0 0 18px #4c1715;
+}
+.field-controller .detonation .hold-button::before { background: #ff8b365e; border-right: 3px solid #ffd592; }
+
+@media (max-height: 720px), (max-width: 380px) {
+  .phone-night.field-controller { padding-top: 6px; }
+  .field-controller .phone-event h1 { font-size: 28px; margin: 3px 0 6px; }
+  .field-controller .assignment-instruction { margin: 6px 0; padding: 6px 9px; }
+  .field-controller .role-operator .assignment-instruction p { margin: 0; font-size: 14px; }
+  .field-controller .role-operator .assignment-instruction .eyebrow { display: none; }
+  .field-controller .phone-event .machine-panel { padding: 8px 10px; }
+  .field-controller .machine-panel .frequency-display { margin: 0; font-size: 28px; }
+  .field-controller .machine-panel .fine-tune { margin: 4px 0; }
+  .field-controller .machine-panel .cover-status { line-height: 1.3; margin-top: 5px; }
+  .field-controller .phone-event .hold-button { max-height: 168px; }
+}

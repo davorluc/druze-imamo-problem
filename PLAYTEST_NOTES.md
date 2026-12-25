@@ -30,7 +30,10 @@ Copy this file for each session, or fill it in directly. Short answers are fine;
 - [ ] Ask players to keep controllers foregrounded.
 - [ ] Use normal timers for the first full squad test.
 - [ ] Check that host playtest tools can save a note and download a report.
-- [ ] Decide how much explanation to give, and record it below.
+- [ ] Open **Show how to play** once the squad is ready. Check radio cues on the TV. Note whether you used **Practice radio** and how many tries it took before **Start mission briefing**.
+- [ ] If a phone disconnects, use **Pause operation** on the TV. Reconnect in the same tab, resume, and restart unfinished holds. Note the interruption.
+- [ ] Save the JSON and Markdown before a rematch. **Play again with this squad** keeps the room but starts a fresh report.
+- [ ] Decide how much explanation to give beyond the guide, and record it below.
 
 ### What I explained before play
 
@@ -97,7 +100,7 @@ Notes:
 - Could the squad connect intel to gear and route decisions?
 - Were essential gear and route constraints understood before locking in?
 - Did somebody dominate planning or decide for everyone else?
-- Did players lock in deliberately, feel rushed, or get auto-drafted?
+- Did players lock in deliberately, feel rushed, or get auto-drafted? Did anyone notice a problem during final review and unlock to fix it?
 - Was the planning window too long, too short, or about right? What behavior supports that view?
 - Did route and gear choices feel meaningful, or was one plan obviously best?
 
@@ -158,7 +161,8 @@ Notes:
 - Was there enough breathing room between encounters?
 - Was the transition between missions clear?
 - Did players notice or understand the first mission's effect on the second?
-- Did the final objective feel like a climax?
+- Did everyone notice the switch from wiring to holding together on the viaduct? Did the final objective feel like a climax?
+- Compare each player’s feedback with their role counts and longest inactive stretch. Did they feel involved even when they had no assigned input?
 - Did the ending, score, and MVP recognition match the squad's experience?
 - Did the session feel too short, too long, or about right? Why?
 

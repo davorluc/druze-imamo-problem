@@ -55,23 +55,28 @@ Each mission follows the server-owned state machine:
 
 | Phase | Standard timing | What happens |
 |---|---:|---|
-| Lobby | Until host starts | 4–6 comrades enter and ready up |
+| Lobby | Until host opens the guide | 4–6 comrades enter and ready up |
+| How to play | Untimed | Read the squad-size guide. Optionally run a 45-second radio practice with real controls; repeat or skip without penalties |
 | Briefing | 30 seconds | Read the objective and stakes on the TV |
 | Day planning | Up to 180 seconds | Read private intel aloud, select one route and unique gear, then lock in |
 | Night action | 150 seconds | Coordinate six scheduled encounters and secure the final objective |
 | Debrief | 45 seconds after prep | Score, wounds, and outcome; automatically advance to the viaduct |
-| Final report | Until dismissed | Newspaper ending, campaign score, and MVP stats |
+| Final report | Until dismissed | Newspaper, team score, MVP, individual commendations and rematch |
 
-Planning advances early when all loadouts are locked. At the deadline, unassigned gear/routes are drafted automatically; unattended choices may produce a bad plan. **The charge carrier must use the riverbed in both missions.**
+When everyone locks, the TV starts a **10-second final review**. Unlocking releases the item, cancels the review and restores the planning deadline with at least 15 seconds left. If planning times out instead, the server drafts missing roles, prioritizing a charge on the riverbed. It never overrides a locked decision. **The charge carrier must use the riverbed in both missions.** Routes determine exposure, not movement speed.
+
+At the Viaduct, wiring the charge starts a separate **14-second window** for the entire squad to hold together for three seconds. Dawn extends if necessary. Both stages count as a single objective. At the end, download your report before choosing **Play again with this squad**. This keeps the room, names, controllers and timer mode, resets readiness and starts a new log.
 
 The GDD’s explicit phase timers give roughly **13 minutes** with full planning clocks, rather than the separate 25–35 minute session estimate. This implementation prioritizes those explicit timers; the final newspaper stays open indefinitely. Tune `shared/content.js` if a longer session is desired.
 
 ### Talk, don’t screen-share
 
-- **Manual & machine:** One player gets a randomized wiring instruction. Another selects a wire and arms the charge.
+- **Manual & machine:** One player gets a randomized wiring instruction. Another selects a wire and disables an alarm or arms a charge.
 - **Blind calibration:** A radio operator tunes a frequency, or a marksman sets windage/elevation. A different phone has the target values.
 - **Synchronized hold:** Everyone on the threatened route holds cover simultaneously for three seconds. Releasing or losing the phone connection resets that player’s hold.
 - **Quick-time transmission:** One phone receives an approach direction. Read it aloud before the event expires; another player relays it on their signal panel.
+
+The server favors connected players with fewer prior assignments for secondary roles. Equipment still determines who operates the relevant tool. During a searchlight sweep, only the main road team holds; the TV displays individual status.
 
 At **5–6 players**, technical encounters add a second reader’s authentication code and a separate lookout who must secure cover before the operator submits. Intel scales to **3 clues each for 4 players**, **2 each for 5** (priorities 1–10), and **2 each for 6** (all 12).
 
@@ -97,7 +102,7 @@ Keep the controller **foregrounded**. Wake-lock does not prevent manual locking,
 
 Select **Quick drill** before creating a room for **5× faster timers**, including 0.6-second holds and 2.8-second encounter windows. This is intentionally brisk: use it for smoke tests, not a first playthrough.
 
-Optional sound can be enabled with the music-note button. Browsers require a user gesture before playing synthesized field-radio cues; no copyrighted recordings are used.
+Creating a room enables radio cues on the host where supported. Use the music-note button to mute or re-enable them after refreshing. Browsers require a user gesture before playing synthesized field-radio cues; no copyrighted recordings are used.
 
 ## Playtest logs and metrics
 
@@ -139,6 +144,7 @@ The default `playtests/` directory is ignored by Git. **Files survive server res
 
 - Durations and response times use **real wall-clock milliseconds**. Drill speed is recorded separately, so do not compare drill reaction times directly with normal-timer runs.
 - Gameplay duration excludes the lobby and stops at final mission resolution. Phase timing records actual durations, including early planning completion; final debrief dwell time is excluded after completion.
+- The participation table counts assignments by role, not speech. Longest inactive stretches measure night time without a connected assignment, excluding practice, pauses, resume countdowns and time between missions. The loadout table shows final locks; raw events also retain unlocks and revisions.
 - First action is the first observed submission or hold press, not the time someone first read or understood the prompt. First submission excludes holds. Medkit treatments are standalone support events.
 - Wrong answers count failed answer checks. An incorrect verifier PIN, acting before the lookout is ready, a stale encounter action, or another invalid command is a **rejected command**, not a wrong answer. A wrong answer can also generate a rejection response, so these counts are not mutually exclusive. Rate-limit rejections are not instrumented.
 - Encounter failures distinguish **timeout**, **missing gear**, **wrong route**, **three incorrect attempts**, and phase-end expiry; successful flare bypasses are labeled separately. Empty-route obstacles are logged as avoided, not failed.
@@ -176,7 +182,7 @@ The TV receives public squad state, never private clue cards or challenge answer
 
 - In-memory rooms only; restarting the server clears every operation. Rooms expire after two hours without player/host commands.
 - Basic same-tab refresh/network rejoin uses a session-storage token. This is **not** durable save/recovery, cross-device takeover, or a promise of seamless mobile background operation. Keep controllers open and foregrounded.
-- Disconnected players keep their slots; the host can remove them in the lobby. After launch, the roster is locked and timers continue. A returning player must use their original browser tab/session.
+- Disconnected players keep their slots; the host can remove them in the lobby. After launch, the roster is locked and timers continue unless the host selects **Pause operation**. Pause promptly for a lost phone, especially a gear carrier or required holder. Reconnect in the original tab and resume with a three-second countdown. Unfinished holds must be pressed again. Pause does not transfer gear or replace a player.
 - No accounts, matchmaking, persistent progression, procedural missions, voice chat, soundtrack, or voice acting.
 - The map is a stylized tactical visualization, not a physics/navigation simulation. This is a cooperative party game, not a security boundary against teammates inspecting their own browser.
 - Browser automation covers Chromium. Physical iOS/Android devices and your local Wi-Fi still need a real squad playtest for balance, readability across a room, and mobile background/sleep behavior.

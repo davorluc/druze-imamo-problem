@@ -49,14 +49,35 @@ test('four real phone browsers win both missions via private instructions and li
   await phones[0].reload();
   await expect(phones[0].getByRole('button',{name:'Ready for orders'})).toBeVisible();
   await host.reload();
-  await expect(host.getByRole('button',{name:'Begin the operation'})).toBeEnabled();
+  await expect(host.getByRole('button',{name:'Show how to play'})).toBeEnabled();
   await host.screenshot({path:info.outputPath('lobby.png'),fullPage:true});
   await host.locator('.playtest-panel summary').click();
   await host.getByLabel('OBSERVER NOTE').fill('First squad playtest: watching radio controls');
   await host.getByRole('button',{name:'Save timestamped note'}).click();
   await expect(host.getByRole('status')).toContainText('Note saved.');
   await host.locator('.playtest-panel summary').click();
-  await host.getByRole('button',{name:'Begin the operation'}).click();
+  await host.getByRole('button',{name:'Show how to play'}).click();
+  await expect(host.getByRole('heading',{name:'How to play'})).toBeVisible();
+  await expect(phones[0].getByRole('heading',{name:'Look at the shared screen.'})).toBeVisible();
+  await expect(phones[0].getByRole('button',{name:'Start mission briefing'})).toHaveCount(0);
+  await host.reload();
+  const continueButton=host.getByRole('button',{name:'Start mission briefing'});
+  await expect(continueButton).toBeInViewport({ratio:1});
+  await expect(host.locator('.clock')).toHaveCount(0);
+  await host.screenshot({path:info.outputPath('how-to-play.png'),fullPage:true});
+  await host.getByRole('button',{name:'Practice radio'}).click();
+  await expect(host.locator('.live-event')).toContainText('RADIO DRILL');
+  await host.getByRole('button',{name:'Pause operation'}).click();
+  await expect(phones[0].getByRole('dialog')).toBeVisible();
+  await host.getByRole('button',{name:'Resume operation'}).click();
+  await expect(host.getByRole('dialog')).toBeHidden();
+  const drill = await Promise.all(phones.map(p=>p.locator('.assignment-instruction p').innerText()));
+  const trainee = phones[drill.findIndex(t=>t.includes('is live'))];
+  await setRange(trainee.locator('#frequency'),Math.round(Number(drill.join(' ').match(/([\d.]+) MHz/)[1])*10));
+  await trainee.getByRole('button',{name:'Transmit identification'}).click();
+  await expect(host.locator('.overview-actions')).toContainText('Radio contact established');
+  await continueButton.click();
+  await expect(host.getByRole('heading',{name:'The Town Garrison'})).toBeVisible();
   for(let mission=0;mission<2;mission++) {
     await expect(phones[0].getByRole('heading',{name:'Your piece of the puzzle.'})).toBeVisible({timeout:20000});
     if(mission===0) {
@@ -68,6 +89,13 @@ test('four real phone browsers win both missions via private instructions and li
       await phones[i].locator('.route-options').getByRole('button',{name:i===0?'C Riverbed':i===1?'A Main road':'B Forest ridge',exact:false}).click();
       await phones[i].locator('.gear-options').getByRole('button',{name:gears[i],exact:false}).click();
       await phones[i].getByRole('button',{name:'Lock route & gear'}).click();
+    }
+    await expect(host.locator('.plan-roster')).toContainText('Riverbed');
+    if (mission===0) {
+      await expect(host.getByText('NIGHTFALL IN',{exact:true})).toBeVisible();
+      await phones[0].getByRole('button',{name:'Unlock route & gear'}).click();
+      await expect(host.locator('.plan-roster')).toContainText('Planning…');
+      await phones[0].getByRole('button',{name:'Lock route & gear'}).click();
     }
     const eventIds=new Set();
     // Six encounters per mission. Read only the rendered private instructions, never server internals.
@@ -103,7 +131,20 @@ test('four real phone browsers win both missions via private instructions and li
         } else {
           const color=instruction.match(/(RED|BLUE|YELLOW|GREEN)/)[1].toLowerCase();
           await operator.getByRole('button',{name:`Select ${color} wire`,exact:true}).click();
-          await operator.getByRole('button',{name:'Arm detonator'}).click();
+          await operator.getByRole('button',{name:title.includes('ALARM')?'Disable alarm':'Arm detonator'}).click();
+          if(mission===1 && eventIds.size===6) {
+            await expect(host.locator('.final-hold')).toContainText('CHARGE ARMED');
+            await Promise.all(phones.map(async phone=>{
+              const button=phone.locator('.detonation .hold-button');
+              await button.scrollIntoViewIfNeeded();
+              const box=await button.boundingBox();
+              await phone.mouse.move(box.x+box.width/2,box.y+box.height/2);
+              await phone.mouse.down();
+            }));
+            await expect(host.locator('.final-hold')).toContainText('4 / 4 HOLDING');
+            await expect(host.locator('.live-event')).toBeHidden();
+            await Promise.all(phones.map(phone=>phone.mouse.up()));
+          }
         }
         if(mission===0 && eventIds.size===1) await host.screenshot({path:info.outputPath('night-map.png'),fullPage:true});
       }
@@ -129,6 +170,7 @@ test('four real phone browsers win both missions via private instructions and li
   expect(report.summary.failures).toBe(0);
   expect(report.summary.score).toBe(3800);
   expect(report.loadouts).toHaveLength(8);
+  await expect(host.locator('.commendations article')).toHaveCount(4);
   expect(report.notes[0].text).toContain('watching radio controls');
   expect(report.events.some(e=>e.type==='player_rejoined')).toBeTruthy();
   const markdownDownload=host.waitForEvent('download');
@@ -136,6 +178,10 @@ test('four real phone browsers win both missions via private instructions and li
   const markdown=await markdownDownload;
   expect(await readFile(await markdown.path(),'utf8')).toContain('## Phase timings');
   await host.screenshot({path:info.outputPath('playtest-report.png'),fullPage:true});
+  await host.locator('.playtest-panel summary').click();
+  await host.getByRole('button',{name:'Play again with this squad'}).click();
+  await expect(host.locator('.room-code')).toHaveText(code);
+  for(const phone of phones) await expect(phone.getByRole('button',{name:'I’m ready'})).toBeVisible();
   expect(errors).toEqual([]);
   for(const context of contexts) await context.close();
 });

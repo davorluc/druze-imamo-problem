@@ -12,8 +12,11 @@ function fixture(count = 4) {
   let time = 10000;
   const game = new Game('TEST', { now: () => time });
   for (let i = 0; i < count; i++) game.join(`Player ${i + 1}`).ready = true;
+  game.openOverview(); time += 10000; game.tick();
   game.start(); time += 30000; game.tick();
   game.players.forEach((p, i) => game.plan(p.id, { route: i === 0 ? 'river' : 'ridge', gear: game.gearPool[i].id, lock: true }));
+  time = game.deadline; game.tick();
+  assert.equal(game.phase, 'NIGHT_ACTION');
   return { game, move: ms => { time += ms; game.tick(); } };
 }
 
@@ -36,7 +39,10 @@ test('playtest metrics capture exact timing, attempts, outcomes, connections and
   assert.equal(report.players[0].disconnectedMs, 2000);
   assert.equal(report.players[0].disconnects, 1);
   assert.equal(report.players[0].rejoins, 1);
+  assert.equal(report.phases.find(p => p.phase === 'OVERVIEW').durationMs, 10000);
   assert.equal(report.phases.find(p => p.phase === 'BRIEFING').durationMs, 30000);
+  assert.equal(report.phases.find(p => p.phase === 'DAY_PLANNING').durationMs, 10000);
+  assert.equal(report.gameplayDurationMs, 43500);
   assert.equal(report.loadouts.length, 4);
   assert.ok(report.loadouts.every(p => !p.automatic));
   const json = JSON.stringify(report);
@@ -76,7 +82,7 @@ test('timeouts, missing gear, route avoidance, auto-drafting and holds are disti
   assert.equal(result.submissions, 0);
   const auto = new Game('AUTO');
   for (let i = 0; i < 4; i++) auto.join(`Player ${i}`).ready = true;
-  auto.start(); auto.enter('DAY_PLANNING'); auto.enter('NIGHT_ACTION');
+  auto.openOverview(); auto.start(); auto.enter('DAY_PLANNING'); auto.enter('NIGHT_ACTION');
   assert.equal(auto.playtest.report().loadouts.filter(p => p.automatic).length, 4);
 });
 

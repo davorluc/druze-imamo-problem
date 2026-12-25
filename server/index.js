@@ -27,6 +27,9 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok', rooms: rooms.size
 app.use(express.static(fileURLToPath(new URL('../dist', import.meta.url))));
 app.get('/{*path}', (_req, res) => res.sendFile(fileURLToPath(new URL('../dist/index.html', import.meta.url))));
 
+function newGame(code, speed) {
+  return new Game(code, { speed, onRecord: (id, event) => playtests.record(id, event) });
+}
 function broadcast(game) {
   for (const socket of io.sockets.sockets.values()) {
     if (socket.data.code === game.code) socket.emit('state', { ...game.snapshot(socket.data.playerId), ...(socket.data.host ? { playtestStorage: playtests.status() } : {}) });
@@ -66,7 +69,7 @@ io.on('connection', socket => {
       } catch (error) {
         const game = rooms.get(socket.data.code);
         if (game) {
-          if (allowed && ['ready', 'start', 'plan', 'act'].includes(name)) {
+          if (allowed && ['ready', 'overview', 'backToLobby', 'train', 'finishTraining', 'start', 'pause', 'resume', 'rematch', 'plan', 'act'].includes(name)) {
             const eventId = name === 'act' && game.playtest.events.some(e => e.type === 'encounter_started' && e.eventId === data?.eventId) ? data.eventId : null;
             game.record('command_rejected', { command: name, playerId: socket.data.playerId ?? null, eventId, reason: error.message });
           }
@@ -82,7 +85,7 @@ io.on('connection', socket => {
     let code;
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     do { code = Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join(''); } while (rooms.has(code));
-    const game = new Game(code, { speed: fast === true ? 0.2 : 1, onRecord: (id, event) => { playtests.record(id, event); } });
+    const game = newGame(code, fast === true ? 0.2 : 1);
     rooms.set(code, game);
     socket.data = { code, host: true, hostToken: game.hostToken };
     game.setHostConnected(true);
@@ -100,8 +103,10 @@ io.on('connection', socket => {
   on('join', ({ code, name, token }) => {
     const game = rooms.get(String(code).trim().toUpperCase());
     if (!game) throw new Error('No operation with that code. Check the TV and try again.');
+    if (token !== undefined && !game.players.some(p => p.token === token)) throw new Error('Player session expired. Join the operation again.');
     if (socket.data.code) detach(socket);
     const player = game.join(name, token);
+    if (game.event?.holds) delete game.event.holds[player.id];
     for (const other of io.sockets.sockets.values()) if (other.id !== socket.id && other.data.playerId === player.id) { other.emit('superseded'); other.data = {}; }
     socket.data = { code: game.code, playerId: player.id };
     return { code: game.code, token: player.token, playerId: player.id };
@@ -114,7 +119,27 @@ io.on('connection', socket => {
     p.ready = Boolean(ready);
     game.record('player_ready', { playerId: p.id, ready: p.ready });
   });
-  on('start', () => { const game = roomFor(socket); hostOnly(socket, game); game.start(); });
+  on('overview', () => { const game = roomFor(socket); hostOnly(socket, game); game.openOverview(); });
+  on('backToLobby', () => { const game = roomFor(socket); hostOnly(socket, game); game.backToLobby(); });
+  for (const action of ['train', 'finishTraining', 'start', 'pause', 'resume']) {
+    on(action, () => { const game = roomFor(socket); hostOnly(socket, game); game[action](); });
+  }
+  on('rematch', () => {
+    const game = roomFor(socket); hostOnly(socket, game);
+    if (game.phase !== 'DEBRIEF' || game.results.length !== 2) throw new Error('Rematch is only available after the final debrief.');
+    game.record('session_closed', { reason: 'rematch' });
+    checkpoint(game, true); checkpoints.delete(game.playtest.id);
+    const next = newGame(game.code, game.speed);
+    next.hostToken = game.hostToken;
+    next.setHostConnected(true);
+    for (const { id, token, name, color, connected } of game.players) {
+      next.players.push({ id, token, name, color, connected, ready: false, route: null, gear: null, locked: false, wounded: false, used: false, contributions: 0, clues: [] });
+      next.record('player_joined', { playerId: id, name });
+      if (!connected) next.record('player_disconnected', { playerId: id, reason: 'offline_at_rematch', eventId: null });
+    }
+    rooms.set(game.code, next);
+    checkpoint(next, true);
+  });
   on('remove', ({ id }) => {
     const game = roomFor(socket); hostOnly(socket, game); game.remove(id);
     for (const other of io.sockets.sockets.values()) if (other.data.playerId === id) { other.emit('removed'); other.data = {}; }

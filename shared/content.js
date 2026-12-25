@@ -8,9 +8,9 @@ export const GEAR = [
 ];
 
 const routes = [
-  { id: 'road', name: 'Main road', label: 'A', speed: 'Fast / exposed', x: 34, y: 52 },
-  { id: 'ridge', name: 'Forest ridge', label: 'B', speed: 'Slow / concealed', x: 52, y: 32 },
-  { id: 'river', name: 'Riverbed', label: 'C', speed: 'Steady / vulnerable', x: 64, y: 65 },
+  { id: 'road', name: 'Main road', label: 'A', risk: 'Searchlights', x: 34, y: 52 },
+  { id: 'ridge', name: 'Forest ridge', label: 'B', risk: 'Concealed', x: 52, y: 32 },
+  { id: 'river', name: 'Riverbed', label: 'C', risk: 'Exposed to fire', x: 64, y: 65 },
 ];
 
 export const MISSIONS = [
@@ -24,7 +24,7 @@ export const MISSIONS = [
       'A captured radio is needed to impersonate the night patrol.',
       'Wire cutters can disable the alarm circuit at the courtyard gate.',
       'A sniper on any route can eliminate the watchtower sentry.',
-      'The main road is fast, but its searchlights demand a coordinated take-cover.',
+      'Searchlights sweep the main road. Everyone there must take cover together.',
       'The riverbed is watched by a machine-gun nest. Bring a sniper or an emergency flare.',
       'The final ammunition-store lock requires a satchel charge. Do not leave it behind.',
       'A flare can bypass one obstacle, but not the final objective.',
@@ -44,7 +44,7 @@ export const MISSIONS = [
   },
   {
     id: 'iron_viaduct', title: 'Operation: Iron Viaduct', subtitle: 'Tonight, the line goes silent.', location: 'SOKOL RIVER · OCCUPIED YUGOSLAVIA', date: '19 SEPTEMBER 1943',
-    objective: 'Reach the center pillar of the iron viaduct. Plant the stolen charges and stop the supply train.',
+    objective: 'Reach the center pillar of the iron viaduct. Wire the charges, then everyone holds together to stop the supply train.',
     stakes: 'The train reaches the bridge at dawn. There is no second attempt. Your work at the garrison will decide the odds.',
     target: 'IRON VIADUCT', routes,
     clues: [

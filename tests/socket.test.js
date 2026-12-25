@@ -46,8 +46,13 @@ test('Socket.io validates host authority, roster capacity, private snapshots and
   }
   const stranger=await client();
   assert.match((await send(stranger,'join',{code:room.code,name:'Seventh'})).error,/full/);
-  assert.match((await send(phones[0],'start')).error,/Only the host/);
   assert.match((await send(stranger,'resumeHost',{code:room.code,token:'wrong'})).error,/expired/);
+  assert.match((await send(phones[0],'overview')).error,/Only the host/);
+  assert.equal((await send(host,'overview')).ok,true);
+  assert.equal(host.state.phase,'OVERVIEW');
+  assert.equal(phones[0].state.phase,'OVERVIEW');assert.equal(phones[0].state.deadline,null);
+  assert.match((await send(phones[0],'start')).error,/Only the host/);
+  assert.match((await send(phones[0],'backToLobby')).error,/Only the host/);
   assert.equal((await send(host,'start')).ok,true);
   assert.equal(host.state.phase,'BRIEFING');assert.equal(host.state.me,null);
   assert.ok(host.state.players.every(p=>!p.token&&!p.clues));

@@ -1,6 +1,10 @@
 const cell = value => String(value ?? '—').replaceAll('|', '\\|').replace(/[\r\n]/g, ' ');
 const seconds = ms => ms == null ? '—' : `${(ms / 1000).toFixed(1)}s`;
 
+export function inactiveStretch({ longestInactiveMs, longestInactiveNight: night }) {
+  return night ? `${seconds(longestInactiveMs)} (M${night.missionIndex + 1}, ${seconds(night.fromMs)}–${seconds(night.toMs)})` : seconds(longestInactiveMs);
+}
+
 export function formatPlaytestReport(report) {
   const name = id => report.players.find(p => p.id === id)?.name ?? id ?? '—';
   const lines = [
@@ -23,6 +27,15 @@ export function formatPlaytestReport(report) {
     ...report.encounters.map(e => `| ${e.missionIndex + 1} | ${cell(e.title)} | ${cell(name(e.operator))} | ${e.outcome} | ${e.cause ?? '—'} | ${seconds(e.firstActionMs)} | ${seconds(e.firstSubmissionMs)} | ${seconds(e.resolutionMs)} | ${e.submissions} | ${e.incorrectAnswers} | ${e.rejectedCommands} | ${e.alertAfter ?? '—'} |`), '',
     '## Avoided encounters', '',
     ...report.avoidedEncounters.map(e => `- Mission ${e.missionIndex + 1}: ${cell(e.title)} (${cell(e.route)} empty)`), '',
+    ...(report.players.some(p => p.participation) ? [
+      '## Night participation', '',
+      '| Player | Encounters | Operator | Reader | Verifier | Lookout | Hold | Missed | Without input | Submissions | Hold presses | Medkits | Longest inactive |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+      ...report.players.filter(p => p.participation).map(({ name, participation: p }) => {
+        const { operator, reader, verifier, lookout, hold } = p.roles;
+        return `| ${cell(name)} | ${p.encounters} | ${operator} | ${reader} | ${verifier} | ${lookout} | ${hold} | ${p.missedAssignments} | ${p.withoutInput} | ${p.submissions} | ${p.holdPresses} | ${p.medkits} | ${inactiveStretch(p)} |`;
+      }), '',
+    ] : []),
     '## Connections', '', '| Player | Disconnects | Rejoins | Disconnected time |', '| --- | --- | --- | --- |',
     ...report.players.map(p => `| ${cell(p.name)} | ${p.disconnects} | ${p.rejoins} | ${seconds(p.disconnectedMs)} |`), '',
     '## Mission results', '',

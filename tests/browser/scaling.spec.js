@@ -11,7 +11,8 @@ test('six phones cooperate on a calibration with a second reader and lookout',as
     await phone.goto(`/play?room=${code}`);await phone.getByLabel('YOUR CODENAME').fill(`Comrade ${i+1}`);
     await phone.getByRole('button',{name:'Join the resistance'}).click();await phone.getByRole('button',{name:'I’m ready'}).click();
   }
-  await host.getByRole('button',{name:'Begin the operation'}).click();
+  await host.getByRole('button',{name:'Show how to play'}).click();
+  await host.getByRole('button',{name:'Start mission briefing'}).click();
   await expect(phones[0].locator('.intel-card')).toHaveCount(2);
   const gear=['Satchel charge','Captured radio','Sniper rifle','Wire cutters','Flare gun','Medkit'];
   for(let i=0;i<6;i++) {
