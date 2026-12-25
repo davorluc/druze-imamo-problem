@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useI18n } from './i18n.jsx';
 
 const steps = [
   {
@@ -22,46 +23,49 @@ const steps = [
 ];
 
 export function OperationOverview({ ready, connected, onBack, onStart, game, onTrain, sound, toggleSound }) {
+  const { t, locale } = useI18n();
+  const number = new Intl.NumberFormat(locale);
+  const frequency = number.format(43.7);
   const extra = game.players.length >= 5;
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, []);
 
   return <section className="overview" aria-labelledby="overview-title">
     <header className="overview-heading">
-      <div className="eyebrow">FIELD GUIDE / BEFORE MISSION 01</div>
-      <h1 id="overview-title" tabIndex={-1} ref={heading}>How to play</h1>
-      <p>Work as one squad across two missions: raid the garrison for supplies, then stop the supply train at Iron Viaduct.</p>
+      <div className="eyebrow">{t('FIELD GUIDE / BEFORE MISSION 01')}</div>
+      <h1 id="overview-title" tabIndex={-1} ref={heading}>{t('How to play')}</h1>
+      <p>{t('Work as one squad across two missions: raid the garrison for supplies, then stop the supply train at Iron Viaduct.')}</p>
     </header>
     <ol className="overview-steps">
       {steps.map(({ title, phase, icon, text }, i) => <li key={phase}>
         <div className="overview-step-heading">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
-          <div className="eyebrow">0{i + 1} / {phase}</div>
+          <div className="eyebrow">0{i + 1} / {t(phase)}</div>
         </div>
-        <h2>{title}</h2>
-        <p>{text}</p>
+        <h2>{t(title)}</h2>
+        <p>{t(text)}</p>
       </li>)}
     </ol>
     <div className="overview-example">
-      <div><div className="eyebrow">EXAMPLE / RADIO CHECK</div><p>{extra ? 'Four phones work together.' : 'One phone has the answer. Another has the controls.'}</p></div>
+      <div><div className="eyebrow">{t('EXAMPLE / RADIO CHECK')}</div><p>{t(extra ? 'Four phones work together.' : 'One phone has the answer. Another has the controls.')}</p></div>
       <div className="overview-exchange">
-        <div><span className="eyebrow">Reader says</span><strong>“Tune to 43.7 MHz.”</strong></div>
+        <div><span className="eyebrow">{t('Reader says')}</span><strong>{t('“Tune to {frequency} MHz.”', { frequency })}</strong></div>
         {extra && <>
-          <div><span className="eyebrow">Verifier says</span><strong>“Code 582!”</strong></div>
-          <div><span className="eyebrow">Lookout</span><strong>Holds cover for {3000 * game.speed / 1000}s.</strong></div>
+          <div><span className="eyebrow">{t('Verifier says')}</span><strong>{t('“Code 582!”')}</strong></div>
+          <div><span className="eyebrow">{t('Lookout')}</span><strong>{t('Holds cover for {seconds}s.', { seconds: number.format(3 * game.speed) })}</strong></div>
         </>}
         <span className="overview-arrow" aria-hidden="true">→</span>
-        <div><span className="eyebrow">Operator does</span><strong>Sets 43.7{extra && ', enters 582'} and transmits.</strong></div>
+        <div><span className="eyebrow">{t('Operator does')}</span><strong>{t(extra ? 'Sets {frequency}, enters 582 and transmits.' : 'Sets {frequency} and transmits.', { frequency })}</strong></div>
       </div>
     </div>
     <div className="overview-actions">
       <div>
-        <p role="status">{ready ? game.trainingResult === 'completed' ? 'Radio contact established. The next one counts.' : game.trainingResult === 'timeout' ? 'Practice timed out. Try again or start the mission.' : 'Optional practice uses your phones. No penalties.' : 'Waiting for all comrades to reconnect. You can go back to the lobby to change the squad.'}</p>
-        <button className="text-link" disabled={!connected} onClick={onBack}>Back to lobby</button>
+        <p role="status">{t(ready ? game.trainingResult === 'completed' ? 'Radio contact established. The next one counts.' : game.trainingResult === 'timeout' ? 'Practice timed out. Try again or start the mission.' : 'Optional practice uses your phones. No penalties.' : 'Waiting for all comrades to reconnect. You can go back to the lobby to change the squad.')}</p>
+        <button className="text-link" disabled={!connected} onClick={onBack}>{t('Back to lobby')}</button>
       </div>
-      {!sound && <button className="text-link" onClick={toggleSound}>Enable radio cues</button>}
-      <button className="button secondary" disabled={!ready || !connected} onClick={onTrain}>{game.trained ? 'Practice again' : 'Practice radio'}</button>
-      <button className="button primary" disabled={!ready || !connected} onClick={onStart}>Start mission briefing <span aria-hidden="true">↗</span></button>
+      {!sound && <button className="text-link" onClick={toggleSound}>{t('Enable radio cues')}</button>}
+      <button className="button secondary" disabled={!ready || !connected} onClick={onTrain}>{t(game.trained ? 'Practice again' : 'Practice radio')}</button>
+      <button className="button primary" disabled={!ready || !connected} onClick={onStart}>{t('Start mission briefing')} <span aria-hidden="true">↗</span></button>
     </div>
   </section>;
 }

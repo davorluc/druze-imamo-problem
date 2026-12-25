@@ -2,6 +2,7 @@ import React, { memo, useId } from 'react';
 import { MISSIONS, PHASE_SECONDS } from '../shared/content.js';
 import { recentEncounterResult } from './FieldDisplay.jsx';
 import { Die } from './Art.jsx';
+import { useI18n } from './i18n.jsx';
 import './map.css';
 
 const camp = [94, 410];
@@ -44,6 +45,7 @@ function Engine() {
 }
 
 const Survey = memo(function Survey({ bridge, uid, target }) {
+  const { t, locale } = useI18n();
   const sheet = sheets[+bridge];
   const paint = name => `url(#${uid}-${name})`;
   const village = [[0,0],[32,0],[68,4],[105,0],[5,39],[54,40],[91,45],[130,42],[0,76],[37,80],[78,82],[114,74]];
@@ -95,8 +97,8 @@ const Survey = memo(function Survey({ bridge, uid, target }) {
     {sheet.towers.map(([x,y]) => <use className="hazard" key={x} href={`#${uid}-tower`} x={x} y={y} />)}
     <g className="survey-notes">
       <text x="34" y="65" transform="rotate(-13 34 65)">▲ {bridge ? '942 · VIS' : '714 · DRAGOVA'}</text>
-      <text x="550" y="472">S O K O L   /   RIVER</text>
-      <text x={bridge ? 180 : 487} y={bridge ? 380 : 43}>{bridge ? 'RAIL DEPOT' : 'KOVAČEVAC'}</text>
+      <text x="550" y="472">{t('S O K O L   /   RIVER')}</text>
+      <text x={bridge ? 180 : 487} y={bridge ? 380 : 43}>{bridge ? t('RAIL DEPOT') : 'KOVAČEVAC'}</text>
     </g>
     {sheet.curves.map((curve, i) => {
       const d = `M${camp} C${curve} ${objective}`;
@@ -107,7 +109,7 @@ const Survey = memo(function Survey({ bridge, uid, target }) {
         <path d={d} className={`route-path route-${route.label.toLowerCase()}`} />
         <g className="map-route-label" transform={`translate(${x} ${y})`}>
           <rect x="-83" y="-15" width="166" height="30" rx="3" />
-          <text textAnchor="middle" y="5">{route.label} · {route.name.toUpperCase()}</text>
+          <text textAnchor="middle" y="5">{route.label} · {t(route.name.toUpperCase()).toLocaleUpperCase(locale)}</text>
         </g>
       </g>;
     })}
@@ -116,7 +118,7 @@ const Survey = memo(function Survey({ bridge, uid, target }) {
       <text y="-56" textAnchor="middle">{target}</text>
     </g>
     <g className="camp-marker" transform={`translate(${camp})`}>
-      <circle r="14"/><path d="M-8 5L0 -7 8 5Z" fill="var(--map-bg)"/><text y="34" textAnchor="middle">BASE CAMP</text>
+      <circle r="14"/><path d="M-8 5L0 -7 8 5Z" fill="var(--map-bg)"/><text y="34" textAnchor="middle">{t('BASE CAMP')}</text>
     </g>
     <g className="compass" transform="translate(744 65)">
       <circle r="26" fill="var(--map-bg)" stroke="currentColor" strokeDasharray="2 3" strokeWidth="4" />
@@ -172,9 +174,10 @@ function Contact({ event, flare, sheet, markers, uid }) {
 }
 
 function Finale({ ending, uid }) {
+  const { t } = useI18n();
   const broken = ending === 'success';
   return <div className={`tactical-map survey finale ${ending}`}>
-    <svg key={ending} viewBox="0 0 800 310" role="img" aria-label={broken ? 'The iron viaduct collapses into the Sokol River' : 'The supply train crosses the intact viaduct'}>
+    <svg key={ending} viewBox="0 0 800 310" role="img" aria-label={t(broken ? 'The iron viaduct collapses into the Sokol River' : 'The supply train crosses the intact viaduct')}>
       <defs>
         <linearGradient id={`${uid}-sky`} x2="0" y2="1"><stop stopColor="#374956"/><stop offset=".72" stopColor="#e1996c"/><stop offset="1" stopColor="#f9ce86"/></linearGradient>
         <pattern id={`${uid}-fir`} width="26" height="60" patternUnits="userSpaceOnUse"><path d="M0 60l13 -55 13 55Z" fill="#16292a"/></pattern>
@@ -208,11 +211,13 @@ function Finale({ ending, uid }) {
 }
 
 export function TacticalMap({ game, preview = false, now, ending }) {
+  const { t } = useI18n();
   const uid = useId().replace(/:/g,'');
   if (ending) return <Finale ending={ending} uid={uid} />;
   const night = game?.phase === 'NIGHT_ACTION';
   const mission = game?.mission ?? MISSIONS[game?.missionIndex ?? 0];
   const bridge = mission.id === 'iron_viaduct';
+  const target = t(mission.target);
   const sheet = sheets[+bridge];
   const clock = game?.paused ? game.serverNow : now ?? game?.serverNow;
   const event = night ? game.event : null;
@@ -222,13 +227,13 @@ export function TacticalMap({ game, preview = false, now, ending }) {
   const markers = counters(game?.players ?? [], sheet, progress);
   const active = new Set([event?.operator,event?.reader,event?.verifier,...(event?.participants ?? [])]);
   return <div className={`tactical-map survey ${night ? 'night' : ''} ${preview ? 'preview-map' : ''} ${game?.paused ? 'survey-paused' : ''}`}>
-    <div className="map-topline"><span>FIELD SURVEY / SECTOR {bridge ? '08' : '07'}</span><span>1 : 12 500</span></div>
-    <svg viewBox="0 0 800 520" role="img" aria-label={`Tactical map showing the main road, forest ridge, and riverbed routes to the objective: ${mission.target}`}>
-      <Survey bridge={bridge} uid={uid} target={mission.target}/>
+    <div className="map-topline"><span>{t('FIELD SURVEY / SECTOR {sector}', { sector: bridge ? '08' : '07' })}</span><span>1 : 12 500</span></div>
+    <svg viewBox="0 0 800 520" role="img" aria-label={t('Tactical map showing the main road, forest ridge, and riverbed routes to the objective: {target}', { target })}>
+      <Survey bridge={bridge} uid={uid} target={target}/>
       <Contact event={event} flare={flare} sheet={sheet} markers={markers} uid={uid}/>
       {markers.map(({player,x,y,cx,cy}) => <path key={player.id} d={`M${x} ${y}L${cx} ${cy}`} stroke={player.color} strokeWidth="3"/>)}
       {markers.map(({player:p,cx,cy},i) => <g key={p.id} transform={`translate(${cx} ${cy})`} className="player-marker" textAnchor="middle">
-        <title>{`${p.name}${p.wounded ? ' · Wounded' : ''}`}</title>
+        <title>{p.wounded ? t('{name} · Wounded', { name: p.name }) : p.name}</title>
         {active.has(p.id) && <circle className="active-ring" r="25" fill="none"/>}
         <circle r="19" fill={p.color}/><text y="7">{i+1}</text>
         <rect x="-51" y="23" width="102" height="24" rx="4" fill="#142421"/>
@@ -237,6 +242,6 @@ export function TacticalMap({ game, preview = false, now, ending }) {
         {p.wounded && <g transform="translate(16 -15)"><circle r="10" fill="#b43929"/><path d="M-6 0H6M0 -6V6" stroke="white" strokeWidth="4"/></g>}
       </g>)}
     </svg>
-    <div className="map-bottomline"><span><i/> {night ? 'LIVE FIELD POSITIONS' : 'RECONNAISSANCE · UNVERIFIED'}</span><span>{bridge ? '43° 22′ N / 17° 49′ E' : '43° 18′ N / 17° 42′ E'}</span></div>
+    <div className="map-bottomline"><span><i/> {t(night ? 'LIVE FIELD POSITIONS' : 'RECONNAISSANCE · UNVERIFIED')}</span><span>{bridge ? '43° 22′ N / 17° 49′ E' : '43° 18′ N / 17° 42′ E'}</span></div>
   </div>;
 }

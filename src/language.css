@@ -1,0 +1,25 @@
+.language-picker {
+  min-height: 36px;
+  max-width: 10rem;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  padding: 3px 6px;
+  color: var(--ink);
+  background: var(--paper);
+  font: 11px var(--mono);
+}
+.language-picker:focus-visible { outline: 3px solid #bc7a37; outline-offset: 3px; }
+.phone-app .language-picker { font-size: 10px; padding-inline: 4px; }
+.phone-app .topbar .brand { min-width: 0; }
+.phone-app .topbar .brand svg, .topbar-right .icon-button { flex-shrink: 0; }
+.phone-app .topbar .brand small { overflow-wrap: anywhere; }
+.phone-app .topbar { gap: 8px; }
+@media (max-width: 360px) {
+  .phone-app .topbar { margin-inline: 12px; }
+  .phone-app .topbar-right { gap: 6px; }
+}
+@media (max-width: 760px) {
+  .app:not(.phone-app) .topbar .connection { font-size: 0; gap: 0; }
+  .landing-actions .button { white-space: normal; }
+}

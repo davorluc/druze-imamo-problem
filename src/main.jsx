@@ -12,6 +12,8 @@ import { Label, Clock, EncounterResult, lookoutFor, recentEncounterResult, route
 import { PlaytestPanel } from './PlaytestPanel.jsx';
 import './command.css';
 import { OperationOverview } from './OperationOverview.jsx';
+import './language.css';
+import { LanguagePicker, LanguageProvider, useI18n } from './i18n.jsx';
 
 const socket = io({ autoConnect: false });
 const phases = {
@@ -33,6 +35,7 @@ function Arrow() {
   return <span aria-hidden="true">↗</span>;
 }
 function App() {
+  const { t } = useI18n();
   const isPhone = location.pathname.startsWith('/play');
   const storageKey = isPhone ? 'druze-player' : 'druze-host';
   const session = useRef(null);
@@ -202,29 +205,30 @@ function App() {
   return (
     <div data-phase={game?.phase} className={`app ${isPhone ? 'phone-app' : ''} ${['NIGHT_ACTION','TRAINING'].includes(game?.phase) ? 'night-mode' : ''}`}>
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Druže home">
+        <a className="brand" href="/" aria-label={t("Druže home")}>
           <Star />
           <span>
             DRUŽE<span className="brand-dot">.</span>
-            <small>RESISTANCE OPERATIONS</small>
+            <small>{t("RESISTANCE OPERATIONS")}</small>
           </span>
         </a>
         <div className="topbar-right">
-          {!isPhone && game?.deadline != null && !game.paused && <button className="pause-button" disabled={!connected} onClick={() => request('pause')}>Ⅱ Pause operation</button>}
+          <LanguagePicker />
+          {!isPhone && game?.deadline != null && !game.paused && <button className="pause-button" disabled={!connected} onClick={() => request('pause')}>{t("Ⅱ Pause operation")}</button>}
           <span className={`connection ${connected ? '' : 'offline'}`}>
             <i />
-            {connected ? 'FIELD RADIO ONLINE' : 'CONNECTING…'}
+            {t(connected ? 'FIELD RADIO ONLINE' : 'CONNECTING…')}
           </span>
           {game && (
             <span className="room-tag">
-              ROOM / <b>{game.code}</b>
+              {t("ROOM /")} <b>{game.code}</b>
             </span>
           )}
           <button
             className="icon-button"
             onClick={toggleSound}
-            aria-label={sound ? 'Mute sound' : 'Enable sound'}
-            title={sound ? 'Mute sound' : 'Enable sound'}
+            aria-label={t(sound ? 'Mute sound' : 'Enable sound')}
+            title={t(sound ? 'Mute sound' : 'Enable sound')}
           >
             {sound ? '♪' : '♫̸'}
           </button>
@@ -232,13 +236,13 @@ function App() {
       </header>
       {!connected && game && (
         <div className="connection-banner">
-          Signal lost. Reconnecting automatically…{game.deadline != null && !game.paused && ' The operation clock may still be running.'}
+          {t("Signal lost. Reconnecting automatically…")}{game.deadline != null && !game.paused && <> {t('The operation clock may still be running.')}</>}
         </div>
       )}
       {error && (
         <div role="alert" className="error-toast">
-          <span>{error}</span>
-          <button onClick={() => setError('')} aria-label="Dismiss error">
+          <span>{t(error)}</span>
+          <button onClick={() => setError('')} aria-label={t("Dismiss error")}>
             ×
           </button>
         </div>
@@ -246,15 +250,13 @@ function App() {
       {!game ? (
         isPhone ? (
           <main className="join-page">
-            <Label>ENCRYPTED FIELD CHANNEL / 1943</Label>
+            <Label>{t("ENCRYPTED FIELD CHANNEL / 1943")}</Label>
             <h1>
-              Your squad
-              <br />
-              needs you<span className="red">.</span>
+              {t('Your squad needs you')}<span className="red">.</span>
             </h1>
-            <p>Look up at the TV. Enter the operation code and choose your Partisan codename.</p>
+            <p>{t("Look up at the TV. Enter the operation code and choose your Partisan codename.")}</p>
             <form onSubmit={join}>
-              <label htmlFor="room">OPERATION CODE</label>
+              <label htmlFor="room">{t("OPERATION CODE")}</label>
               <input
                 id="room"
                 className="code-input"
@@ -274,28 +276,28 @@ function App() {
                 required
                 autoComplete="off"
               />
-              <label htmlFor="name">YOUR CODENAME</label>
+              <label htmlFor="name">{t("YOUR CODENAME")}</label>
               <input
                 id="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Sokol"
+                placeholder={t("e.g. Sokol")}
                 minLength={2}
                 maxLength={18}
                 required
                 autoComplete="nickname"
               />
               <button className="button primary" disabled={!connected || busy}>
-                {busy ? 'Establishing contact…' : 'Join the resistance'} <Arrow />
+                {t(busy ? 'Establishing contact…' : 'Join the resistance')} <Arrow />
               </button>
             </form>
             <div className="field-note">
-              4–6 COMRADES. ONE SHARED SCREEN.
+              {t("4–6 COMRADES. ONE SHARED SCREEN.")}
               <br />
-              Keep this phone with you. Your intel is yours alone.
+              {t("Keep this phone with you. Your intel is yours alone.")}
             </div>
             <a className="text-link" href="/tv">
-              Looking for the host screen? →
+              {t("Looking for the host screen? →")}
             </a>
           </main>
         ) : (
@@ -320,10 +322,10 @@ function App() {
       {!isPhone && (
         <footer className="footer">
           <span>
-            YUGOSLAVIA, 1943 <span className="footer-divider">/</span> A COOPERATIVE RESISTANCE GAME
+            {t("YUGOSLAVIA, 1943")} <span className="footer-divider">/</span> {t("A COOPERATIVE RESISTANCE GAME")}
           </span>
           <span>
-            4–6 PLAYERS <span className="footer-divider">/</span> ONE MISSION. NO LONE HEROES.
+            {t("4–6 PLAYERS")} <span className="footer-divider">/</span> {t("ONE MISSION. NO LONE HEROES.")}
           </span>
         </footer>
       )}
@@ -332,70 +334,65 @@ function App() {
 }
 
 function Landing({ host, fast, setFast, busy }) {
+  const { t } = useI18n();
   return (
     <main className="landing">
       <section className="landing-copy">
         <Label>
-          <span className="red">●</span> CLASSIFIED / PARTISAN COMMAND
+          <span className="red">●</span> {t("CLASSIFIED / PARTISAN COMMAND")}
         </Label>
-        <h1>
-          Druže,
-          <br />
-          imamo
-          <br />
+        <h1 lang="bs">
+          Druže,<br />imamo<br />
           <span className="red">problem.</span>
         </h1>
-        <div className="title-translation">COMRADE, WE HAVE A PROBLEM.</div>
+        <div className="title-translation">{t("COMRADE, WE HAVE A PROBLEM.")}</div>
         <p className="intro">
-          One screen. A handful of phones.
-          <br />A plan that only works if you talk.
+          {t("One screen. A handful of phones.")}
+          <br />{t("A plan that only works if you talk.")}
         </p>
         <p className="description">
-          Occupied Yugoslavia, 1943. Gather your squad, share your secret intel, and pull off an impossible raid. Nobody has the
-          whole picture. Everybody has a part to play.
+          {t("Occupied Yugoslavia, 1943. Gather your squad, share your secret intel, and pull off an impossible raid. Nobody has the whole picture. Everybody has a part to play.")}
         </p>
         <div className="landing-actions">
           <button className="button primary" onClick={host} disabled={busy}>
-            Establish an operation <Arrow />
+            {t("Establish an operation")} <Arrow />
           </button>
           <a className="button secondary" href="/play">
-            Join with a code <span>→</span>
+            {t("Join with a code")} <span>→</span>
           </a>
         </div>
         <label className="check-label">
-          <input type="checkbox" checked={fast} onChange={(e) => setFast(e.target.checked)} /> Quick drill{' '}
-          <span>— 5× faster timers for testing</span>
+          <input type="checkbox" checked={fast} onChange={(e) => setFast(e.target.checked)} /> {t("Quick drill")}{' '}
+          <span>{t("— 5× faster timers for testing")}</span>
         </label>
         <div className="requirements">
           <span>
-            <b>01</b> TV or laptop
+            <b>01</b> {t("TV or laptop")}
           </span>
           <span>
-            <b>04–06</b> Phones
+            <b>04–06</b> {t("Phones")}
           </span>
           <span>
-            <b>00</b> Downloads
+            <b>00</b> {t("Downloads")}
           </span>
         </div>
       </section>
       <section className="landing-art">
         <div className="dossier-tab">
-          OPERATIONS DOSSIER <span>№ 043 / IX</span>
+          {t("OPERATIONS DOSSIER")} <span>№ 043 / IX</span>
         </div>
         <TacticalMap preview />
         <div className="dossier-caption">
           <div>
-            <Label>YOUR TWO-NIGHT CAMPAIGN</Label>
+            <Label>{t("YOUR TWO-NIGHT CAMPAIGN")}</Label>
             <h3>
-              First the garrison.
+              {t("First the garrison.")}
               <br />
-              Then the iron viaduct.
+              {t("Then the iron viaduct.")}
             </h3>
           </div>
           <div className="classified-stamp">
-            TOP
-            <br />
-            SECRET
+            {t('TOP SECRET')}
           </div>
         </div>
         <div className="tape tape-one" />
@@ -404,37 +401,35 @@ function Landing({ host, fast, setFast, busy }) {
       <section className="how-strip">
         <div>
           <span className="step-number">01 /</span>
-          <h3>Assemble</h3>
+          <h3>{t("Assemble")}</h3>
           <p>
-            Put this screen on the TV.
+            {t("Put this screen on the TV.")}
             <br />
-            Your comrades join by phone.
+            {t("Your comrades join by phone.")}
           </p>
         </div>
         <div>
           <span className="step-number">02 /</span>
-          <h3>Make a plan</h3>
+          <h3>{t("Make a plan")}</h3>
           <p>
-            Trade intel. Divide the gear.
+            {t("Trade intel. Divide the gear.")}
             <br />
-            Choose your way in.
+            {t("Choose your way in.")}
           </p>
         </div>
         <div>
           <span className="step-number">03 /</span>
-          <h3>Trust your squad</h3>
+          <h3>{t("Trust your squad")}</h3>
           <p>
-            Your manual. Their machine.
+            {t("Your manual. Their machine.")}
             <br />
-            One chance to get it right.
+            {t("One chance to get it right.")}
           </p>
         </div>
         <div className="strip-warning">
           <Star />
           <p>
-            THE MOST IMPORTANT
-            <br />
-            CONTROLLER IS YOUR VOICE.
+            {t('THE MOST IMPORTANT CONTROLLER IS YOUR VOICE.')}
           </p>
         </div>
       </section>
@@ -443,20 +438,22 @@ function Landing({ host, fast, setFast, busy }) {
 }
 
 function PauseDialog({ game, request, isPhone, connected, now }) {
+  const { t } = useI18n();
   const ref = useRef(null);
   useEffect(() => { ref.current.showModal(); }, []);
   const offline = game.players.filter(p => !p.connected);
   return <dialog className="pause-dialog" ref={ref} onCancel={e => e.preventDefault()} aria-labelledby="pause-title">
-    <Label>FIELD RADIO / {game.code}</Label>
-    <h2 id="pause-title">{game.resumeAt ? `Resuming in ${Math.max(1, Math.ceil((game.resumeAt-now)/1000))}` : 'Operation paused'}</h2>
-    {!connected && <p>Signal lost. Reconnecting…</p>}
-    {offline.length > 0 && <p>Offline: {offline.map(p => p.name).join(', ')}. Reopen the same tab to reconnect.</p>}
-    <p>Clocks stopped. Release your buttons and start any unfinished holds again on resume.</p>
-    {!isPhone && !game.resumeAt && <button className="button primary" disabled={!connected} onClick={() => request('resume')}>Resume operation</button>}
+    <Label>{t("FIELD RADIO /")} {game.code}</Label>
+    <h2 id="pause-title">{game.resumeAt ? t('Resuming in {seconds}', { seconds: Math.max(1, Math.ceil((game.resumeAt-now)/1000)) }) : t('Operation paused')}</h2>
+    {!connected && <p>{t("Signal lost. Reconnecting…")}</p>}
+    {offline.length > 0 && <p>{t('Offline: {names}. Reopen the same tab to reconnect.', { names: offline.map(p => p.name).join(', ') })}</p>}
+    <p>{t("Clocks stopped. Release your buttons and start any unfinished holds again on resume.")}</p>
+    {!isPhone && !game.resumeAt && <button className="button primary" disabled={!connected} onClick={() => request('resume')}>{t("Resume operation")}</button>}
   </dialog>;
 }
 
 function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigin, addresses, leave, sound, toggleSound }) {
+  const { t, locale } = useI18n();
   const lobby = game.phase === 'LOBBY';
   const night = game.phase === 'NIGHT_ACTION';
   const debrief = game.phase === 'DEBRIEF';
@@ -481,12 +478,12 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
     <main className={`host-page ${game.event ? 'encounter-active' : ''}`}>
       {cinematic && <div className={`cinematic ${finale.success ? 'demolished' : 'intact'}`} role="status">
         <TacticalMap game={game} now={now} ending={finale.success ? 'success' : 'failure'} />
-        <strong>{finale.success ? 'The line is broken.' : 'The train got through.'}</strong>
-        <span>{finale.success ? 'ZADATAK IZVRŠEN' : finale.reason} / {game.mission.location}</span>
+        <strong>{t(finale.success ? 'The line is broken.' : 'The train got through.')}</strong>
+        <span>{finale.success ? <span lang="bs">ZADATAK IZVRŠEN</span> : t(finale.reason)} / {t(game.mission.location)}</span>
       </div>}
       {game.deadline != null && offline.length > 0 && !game.paused && <div className="offline-notice" role="status">
-        Radio contact lost: {offline.map(p=>p.name).join(', ')}. Clock still running.
-        <button className="text-link" disabled={!connected} onClick={() => request('pause')}>Pause to reconnect</button>
+        {t('Radio contact lost: {names}. Clock still running.', { names: offline.map(p => p.name).join(', ') })}
+        <button className="text-link" disabled={!connected} onClick={() => request('pause')}>{t("Pause to reconnect")}</button>
       </div>}
       {game.phase === 'OVERVIEW' ? (
         <OperationOverview
@@ -502,17 +499,17 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
           <div className="operation-heading">
             <div>
               <Label>
-                OPERATION {String(game.missionIndex + 1).padStart(2, '0')} / {phases[game.phase].toUpperCase()}
+                {t("OPERATION")} {String(game.missionIndex + 1).padStart(2, '0')} / {t(phases[game.phase]).toLocaleUpperCase(locale)}
               </Label>
-              <h1>{training ? 'Practice · No penalties' : game.reviewing ? 'Check the squad plan.' : lobby ? 'No comrade left behind.' : debrief ? 'The morning after.' : game.mission.title}</h1>
+              <h1>{t(training ? 'Practice · No penalties' : game.reviewing ? 'Check the squad plan.' : lobby ? 'No comrade left behind.' : debrief ? 'The morning after.' : game.mission.title)}</h1>
             </div>
             {!lobby && !debrief && (
               <div className="phase-clock">
-                <Label>{night ? 'UNTIL DAWN' : game.reviewing ? 'NIGHTFALL IN' : 'TIME REMAINING'}</Label>
+                <Label>{t(night ? 'UNTIL DAWN' : game.reviewing ? 'NIGHTFALL IN' : 'TIME REMAINING')}</Label>
                 <Clock deadline={game.deadline} now={now} />
               </div>
             )}
-            {lobby && <span className="status-stamp">RECRUITING</span>}
+            {lobby && <span className="status-stamp">{t("RECRUITING")}</span>}
           </div>
           {lobby ? (
             <div className="lobby-layout">
@@ -521,35 +518,35 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                 <div className="mission-teaser">
                   <span className="file-number">01 → 02</span>
                   <div>
-                    <Label>THE CAMPAIGN</Label>
+                    <Label>{t("THE CAMPAIGN")}</Label>
                     <h3>
-                      The Town Garrison <span>→</span> Iron Viaduct
+                      {t("The Town Garrison")} <span>→</span> {t("Iron Viaduct")}
                     </h3>
-                    <p>Steal the charges. Break the supply line. Make it home.</p>
+                    <p>{t("Steal the charges. Break the supply line. Make it home.")}</p>
                   </div>
                 </div>
               </section>
               <aside className="lobby-sidebar">
                 <div className="join-card">
                   <div>
-                    <Label>JOIN THE OPERATION</Label>
+                    <Label>{t("JOIN THE OPERATION")}</Label>
                     <div className="room-code">{game.code}</div>
                     <div className="join-address">{new URL(joinUrl).host}/play</div>
                     <button className="text-link" onClick={copy}>
-                      {copied ? 'Link copied ✓' : 'Copy invite link ↗'}
+                      {t(copied ? 'Link copied ✓' : 'Copy invite link ↗')}
                     </button>
                   </div>
                   <div className="qr-wrap">
                     <QRCodeSVG value={joinUrl} size={116} bgColor="#f0eadc" fgColor="#202922" level="M" />
-                    <span>SCAN TO JOIN</span>
+                    <span>{t("SCAN TO JOIN")}</span>
                   </div>
                 </div>
                 <details className="network-settings">
-                  <summary>Phones can’t connect? Check network address</summary>
-                  <p>All devices must be on the same Wi-Fi. Choose your LAN address, or enter your public URL.</p>
+                  <summary>{t("Phones can’t connect? Check network address")}</summary>
+                  <p>{t("All devices must be on the same Wi-Fi. Choose your LAN address, or enter your public URL.")}</p>
                   {addresses.length > 1 && (
                     <select
-                      aria-label="LAN address"
+                      aria-label={t("LAN address")}
                       onChange={(e) => setJoinOrigin(`${location.protocol}//${e.target.value}:${location.port || '80'}`)}
                     >
                       {addresses.map((ip) => (
@@ -558,7 +555,7 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                     </select>
                   )}
                   <input
-                    aria-label="Join base URL"
+                    aria-label={t("Join base URL")}
                     value={joinOrigin}
                     onChange={(e) => {
                       try {
@@ -569,10 +566,10 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                       }
                     }}
                   />
-                  <p>Guest Wi-Fi / VPN isolation may block phones. Use the printed LAN URL, not localhost.</p>
+                  <p>{t("Guest Wi-Fi / VPN isolation may block phones. Use the printed LAN URL, not localhost.")}</p>
                 </details>
                 <div className="squad-heading">
-                  <Label>SQUAD ROSTER</Label>
+                  <Label>{t("SQUAD ROSTER")}</Label>
                   <span>{game.players.length} / 6</span>
                 </div>
                 <div className="roster">
@@ -589,18 +586,18 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                           <>
                             <strong>{p.name}</strong>
                             <span className={`ready-tag ${p.ready && p.connected ? 'yes' : ''}`}>
-                              {!p.connected ? 'OFFLINE' : p.ready ? 'READY' : 'STANDING BY'}
+                              {t(!p.connected ? 'OFFLINE' : p.ready ? 'READY' : 'STANDING BY')}
                             </span>
                             <button
                               className="remove-player"
-                              aria-label={`Remove ${p.name}`}
+                              aria-label={t('Remove {name}', { name: p.name })}
                               onClick={() => request('remove', { id: p.id })}
                             >
                               ×
                             </button>
                           </>
                         ) : (
-                          <span>Awaiting comrade…</span>
+                          <span>{t("Awaiting comrade…")}</span>
                         )}
                       </div>
                     );
@@ -611,15 +608,15 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                   disabled={!ready || !connected}
                   onClick={() => request('overview')}
                 >
-                  Show how to play <Arrow />
+                  {t("Show how to play")} <Arrow />
                 </button>
                 <p className="under-button">
-                  {ready
+                  {t(ready
                     ? 'All comrades accounted for. Ready when you are.'
-                    : 'Waiting for 4–6 comrades to ready up on their phones.'}
+                    : 'Waiting for 4–6 comrades to ready up on their phones.')}
                 </p>
                 <button className="text-link muted" onClick={leave}>
-                  Close this host screen
+                  {t("Close this host screen")}
                 </button>
               </aside>
             </div>
@@ -628,14 +625,14 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
           ) : training ? (
             <section className="radio-practice">
               <LiveEvent game={game} now={now} />
-              <button className="button secondary" onClick={() => request('finishTraining')}>End practice</button>
+              <button className="button secondary" onClick={() => request('finishTraining')}>{t("End practice")}</button>
             </section>
           ) : (
             <>
               {!night && <div className="stage-strip">
                 {['BRIEFING', 'DAY_PLANNING', 'NIGHT_ACTION', 'DEBRIEF'].map((p, i) => (
                   <span className={game.phase === p ? 'active' : ''} key={p}>
-                    <b>0{i + 1}</b> {phases[p]}
+                    <b>0{i + 1}</b> {t(phases[p])}
                   </span>
                 ))}
               </div>}
@@ -646,7 +643,7 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                   <div className="map-legend">
                     {game.mission.routes.map((r) => (
                       <span key={r.id}>
-                        <b>{r.label}</b> {r.name} <small>{r.risk}</small>
+                        <b>{r.label}</b> {t(r.name)} <small>{t(r.risk)}</small>
                       </span>
                     ))}
                   </div>
@@ -654,32 +651,32 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                 <aside className="operations-sidebar">
                   {game.phase === 'BRIEFING' ? (
                     <>
-                      <div className="dispatch-seal">POVJERLJIVO</div>
-                      <Label>COMMAND DISPATCH / {game.mission.date}</Label>
-                      <p>{game.mission.location}</p>
-                      <h2>{game.mission.subtitle}</h2>
-                      <p className="brief-objective">{game.mission.objective}</p>
+                      <div className="dispatch-seal" lang="bs">POVJERLJIVO</div>
+                      <Label>{t("COMMAND DISPATCH /")} {t(game.mission.date)}</Label>
+                      <p>{t(game.mission.location)}</p>
+                      <h2>{t(game.mission.subtitle)}</h2>
+                      <p className="brief-objective">{t(game.mission.objective)}</p>
                       <div className="paper-note">
-                        <Label>WHAT’S AT STAKE</Label>
-                        <p>{game.mission.stakes}</p>
+                        <Label>{t("WHAT’S AT STAKE")}</Label>
+                        <p>{t(game.mission.stakes)}</p>
                       </div>
                       {game.missionIndex === 1 && (
                         <div className={`campaign-bonus ${game.results[0]?.success ? 'good' : 'bad'}`}>
-                          {game.results[0]?.success
+                          {t(game.results[0]?.success
                             ? '✓ Stolen supplies: obstacle penalties reduced by 5.'
-                            : '⚠ Garrison alerted: starting alert +25.'}
+                            : '⚠ Garrison alerted: starting alert +25.')}
                         </div>
                       )}
                       <div className="field-note">
-                        Intel arrives on your phones at daybreak. Read it aloud. Agree on routes and carry different gear.
+                        {t("Intel arrives on your phones at daybreak. Read it aloud. Agree on routes and carry different gear.")}
                       </div>
                     </>
                   ) : game.phase === 'DAY_PLANNING' ? (
                     <>
-                      <Label>{game.reviewing ? 'SQUAD ASSEMBLED / FINAL REVIEW' : 'PLAN TOGETHER. COMMIT INDIVIDUALLY.'}</Label>
-                      <p>{game.reviewing ? 'Check your intel one last time. Unlock on your phone to change the plan.' : 'Share your intel. Lock a route and unique item each to start the final review.'}</p>
+                      <Label>{t(game.reviewing ? 'SQUAD ASSEMBLED / FINAL REVIEW' : 'PLAN TOGETHER. COMMIT INDIVIDUALLY.')}</Label>
+                      <p>{t(game.reviewing ? 'Check your intel one last time. Unlock on your phone to change the plan.' : 'Share your intel. Lock a route and unique item each to start the final review.')}</p>
                       <div className="plan-roster">
-                        {game.players.map(p => <div key={p.id}><strong>{p.name}</strong><span>{p.locked ? routeName(p.route) : 'Planning…'}</span><span>{p.locked && gearName(p.gear)}</span></div>)}
+                        {game.players.map(p => <div key={p.id}><strong>{p.name}</strong><span>{t(p.locked ? routeName(p.route) : 'Planning…')}</span><span>{p.locked && t(gearName(p.gear))}</span></div>)}
                       </div>
                       {!game.reviewing && <div className="gear-grid">
                         {game.gearPool.map((g) => {
@@ -688,8 +685,8 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                             <div className={`gear-tile ${p ? 'claimed' : ''}`} key={g.id}>
                               <GearArt id={g.id} />
                               <div>
-                                <strong>{g.name}</strong>
-                                <small>{p?.name || 'Available'}</small>
+                                <strong>{t(g.name)}</strong>
+                                <small>{p?.name || t('Available')}</small>
                               </div>
                             </div>
                           );
@@ -699,8 +696,8 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                   ) : (
                     <>
                       <div className="alert-heading">
-                        <Label>ENEMY ALERT</Label>
-                        <span className="night-progress">{game.progress.cleared} cleared · {game.progress.failed} failed · {game.progress.avoided} avoided</span>
+                        <Label>{t("ENEMY ALERT")}</Label>
+                        <span className="night-progress">{t('{cleared} cleared · {failed} failed · {avoided} avoided', game.progress)}</span>
                         <strong className={game.alert >= 70 ? 'red' : ''}>
                           {game.alert}
                           <small>%</small>
@@ -716,8 +713,8 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                       ) : (
                         <div className="quiet-field">
                           <span>⌖</span>
-                          <h2>Move quietly.</h2>
-                          <p>Watch your phones. The next obstacle could arrive at any moment.</p>
+                          <h2>{t("Move quietly.")}</h2>
+                          <p>{t("Watch your phones. The next obstacle could arrive at any moment.")}</p>
                         </div>
                       )}
 
@@ -727,8 +724,8 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                 {night && <div className="field-strip">
                   <SquadStatus game={game} />
                   <div className="field-log">
-                    <Label>FIELD LOG</Label>
-                    <p className={game.log[0]?.text.startsWith('FAILED') ? 'red' : ''}>{game.log[0]?.text}</p>
+                    <Label>{t("FIELD LOG")}</Label>
+                    <p className={game.log[0]?.text.startsWith('FAILED') ? 'red' : ''}>{t(game.log[0]?.text)}</p>
                   </div>
                 </div>}
               </div>
@@ -737,12 +734,13 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
         </>
       )}
       <PlaytestPanel key={`${game.code}:${lobby}`} request={request} storage={game.playtestStorage} />
-      {game.speed < 1 && <div className="drill-tag">QUICK DRILL · 5× TIMERS · HOLD FOR 0.6s</div>}
+      {game.speed < 1 && <div className="drill-tag">{t("QUICK DRILL · 5× TIMERS · HOLD FOR 0.6s")}</div>}
     </main>
   );
 }
 
 function LiveEvent({ game, now }) {
+  const { t } = useI18n();
   const e = game.event;
   const hold = e.type === 'hold';
   const flare = game.players.find(p => p.gear === 'flare_gun' && !p.used);
@@ -753,20 +751,21 @@ function LiveEvent({ game, now }) {
   return <div key={`${e.id}:${e.stage}`} className={`live-event ${e.stage === 'detonation' ? 'final-hold' : ''}`}
     style={{'--remaining': Math.min(1, Math.max(0, remaining / windowMs)), '--signal': remaining <= 3000 ? 'var(--danger)' : remaining <= 7000 ? '#ffa05a' : 'var(--amber)'}}>
     <Clock deadline={e.deadline} now={now} compact />
-    <Label><span className="live-dot" /> {game.phase === 'TRAINING' ? 'PRACTICE / RADIO CONTACT' : hold ? `${e.holds.length} / ${e.participants.length} HOLDING` : 'OBSTACLE IN PROGRESS'}</Label>
-    <h2>{e.title}</h2><div className="fuse" /><p>{e.prompt}</p>
+    <Label><span className="live-dot" /> {game.phase === 'TRAINING' ? t('PRACTICE / RADIO CONTACT') : hold ? t('{count} / {total} HOLDING', { count: e.holds.length, total: e.participants.length }) : t('OBSTACLE IN PROGRESS')}</Label>
+    <h2>{t(e.title)}</h2><div className="fuse" /><p>{t(e.prompt)}</p>
     <div className="event-assignments">
       {roles.filter(([id]) => id).map(([id,label]) => {
         const player = game.players.find(p => p.id === id);
-        return <div key={id} className={e.holds.includes(id) ? 'holding' : ''}><Label>{label}</Label><strong>{player.name}{!player.connected && ' · Offline'}</strong></div>;
+        return <div key={id} className={e.holds.includes(id) ? 'holding' : ''}><Label>{t(label)}</Label><strong>{player.name}{!player.connected && ` · ${t('Offline')}`}</strong></div>;
       })}
-      {!e.operator && !hold && flare && <strong>Emergency flare: {flare.name}</strong>}
+      {!e.operator && !hold && flare && <strong>{t('Emergency flare: {name}', { name: flare.name })}</strong>}
     </div>
-    {hold && <p>Keep holding together for {3000 * game.speed / 1000} seconds. Wait for the all-clear.</p>}
+    {hold && <p>{t('Keep holding together for {seconds:number} seconds. Wait for the all-clear.', { seconds: 3 * game.speed })}</p>}
   </div>;
 }
 
 function SquadStatus({ game }) {
+  const { t } = useI18n();
   return (
     <div className="squad-status">
       {game.players.map((p, i) => (
@@ -777,10 +776,10 @@ function SquadStatus({ game }) {
           </span>
           <strong>
             {p.name}
-            {!p.connected && <small> · offline</small>}
+            {!p.connected && <small> {t("· offline")}</small>}
           </strong>
           <span>
-            {p.wounded ? '✚ Wounded' : game.phase === 'DAY_PLANNING' ? (p.locked ? '✓ Locked' : 'Planning') : routeName(p.route)}
+            {t(p.wounded ? '✚ Wounded' : game.phase === 'DAY_PLANNING' ? (p.locked ? '✓ Locked' : 'Planning') : routeName(p.route))}
           </span>
         </div>
       ))}
@@ -788,4 +787,4 @@ function SquadStatus({ game }) {
   );
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')).render(<LanguageProvider><App /></LanguageProvider>);

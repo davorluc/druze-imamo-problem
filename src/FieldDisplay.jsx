@@ -1,8 +1,9 @@
 import React from 'react';
 import { GEAR, MISSIONS } from '../shared/content.js';
+import { useI18n } from './i18n.jsx';
 
-const gearName = (id) => GEAR.find((g) => g.id === id)?.name || 'Unassigned';
-const routeName = (id) => MISSIONS[0].routes.find((r) => r.id === id)?.name || 'Awaiting orders';
+const gearName = (id, t = text => text) => t(GEAR.find((g) => g.id === id)?.name || 'Unassigned');
+const routeName = (id, t = text => text) => t(MISSIONS[0].routes.find((r) => r.id === id)?.name || 'Awaiting orders');
 const mmss = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -30,13 +31,16 @@ function recentEncounterResult(game, now) {
 }
 
 function EncounterResult({ result, players = [] }) {
+  const { t } = useI18n();
   const victim = players.find(p => p.id === result.woundedPlayerId);
   return (
     <div className={`encounter-result ${result.success ? 'cleared' : 'failed'}`} role="status">
-      <Label>{result.success ? '✓ Cleared' : '× Failed'}</Label>
-      <h2>{result.title}</h2>
-      {result.reason && <p>{result.reason}</p>}
-      {!result.success && <p className="casualty">+{result.alertPenalty}% enemy alert{victim && ` · ✚ ${victim.name} wounded`}</p>}
+      <Label>{t(result.success ? '✓ Cleared' : '× Failed')}</Label>
+      <h2>{t(result.title)}</h2>
+      {result.reason && <p>{t(result.reason)}</p>}
+      {!result.success && <p className="casualty">{victim
+        ? t('+{penalty}% enemy alert · ✚ {name} wounded', { penalty: result.alertPenalty, name: victim.name })
+        : t('+{penalty}% enemy alert', { penalty: result.alertPenalty })}</p>}
     </div>
   );
 }

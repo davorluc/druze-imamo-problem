@@ -2,6 +2,7 @@ import React from 'react';
 import { MISSIONS } from '../shared/content.js';
 import { Label, Clock } from './FieldDisplay.jsx';
 import { Medal } from './Art.jsx';
+import { useI18n } from './i18n.jsx';
 import './debrief.css';
 
 function FieldPrint({ final, success }) {
@@ -65,7 +66,19 @@ function FieldPrint({ final, success }) {
   );
 }
 
+// The server sends an English sentence with the player name and count already filled in.
+function commendationText(description, name, t, number) {
+  const prefix = `${name} `;
+  const match = description.startsWith(prefix) && /^(.+) (\d+) (time|times)\.$/.exec(description.slice(prefix.length));
+  if (!match) return t(description);
+  const [, action, count, unit] = match;
+  return t(`{name} ${action} {count} ${unit}.`, { name, count: number.format(Number(count)) });
+}
+
 export function Debrief({ game, now, leave, request, phone = false }) {
+  const { t, locale } = useI18n();
+  const number = new Intl.NumberFormat(locale);
+  const percent = new Intl.NumberFormat(locale, { style: 'percent' });
   const result = game.results[game.missionIndex];
   const final = game.missionIndex === 1;
   if (!result) return null;
@@ -84,17 +97,17 @@ export function Debrief({ game, now, leave, request, phone = false }) {
       <div className="newspaper" key={game.missionIndex}>
         <header className="newspaper-top">
           <div className="issue-line">
-            <span>{final ? 'RESISTANCE EDITION' : 'AFTER-ACTION REPORT'}</span>
-            <time>{MISSIONS[game.missionIndex].date}</time>
+            <span>{t(final ? 'RESISTANCE EDITION' : 'AFTER-ACTION REPORT')}</span>
+            <time>{t(MISSIONS[game.missionIndex].date)}</time>
           </div>
           <div className="dispatch-title">{final ? 'THE FREE YUGOSLAV' : 'KOVAČEVAC'} </div>
           <div className="dispatch-rule"><span lang="sh">{final ? 'GLAS OTPORA' : 'IZVJEŠTAJ S TERENA'}</span></div>
         </header>
-        <Label>{final ? 'SPECIAL DISPATCH FROM THE SOKOL RIVER' : 'REPORT FROM KOVAČEVAC'}</Label>
+        <Label>{t(final ? 'SPECIAL DISPATCH FROM THE SOKOL RIVER' : 'REPORT FROM KOVAČEVAC')}</Label>
         <h2>
-          {final
+          {t(final
             ? result.success ? 'THE LINE IS BROKEN.' : result.objective ? 'THE COST OF SABOTAGE.' : 'THE TRAIN GETS THROUGH.'
-            : result.success ? 'GARRISON RAID A SUCCESS.' : 'A COSTLY NIGHT AT THE GARRISON.'}
+            : result.success ? 'GARRISON RAID A SUCCESS.' : 'A COSTLY NIGHT AT THE GARRISON.')}
         </h2>
         <div className="dispatch-story">
           <figure>
@@ -103,26 +116,26 @@ export function Debrief({ game, now, leave, request, phone = false }) {
           </figure>
           <div className="dispatch-copy">
             <p className="newspaper-deck">
-              {final
+              {t(final
                 ? result.objective
                   ? 'Partisan squad destroys the iron viaduct. Enemy supplies will not reach the front.'
                   : 'The bridge still stands. The resistance will remember those who tried.'
                 : result.success
                   ? 'Explosives and radio codes secured. The viaduct team will have an advantage tomorrow.'
-                  : 'The squad regroups. Enemy command is on alert; the next operation starts at +25 alert.'}
+                  : 'The squad regroups. Enemy command is on alert; the next operation starts at +25 alert.')}
             </p>
-            {final && <p>{first.success
+            {final && <p>{t(first.success
               ? 'The squad came to the Sokol with explosives and radio codes taken in last night’s raid on Kovačevac.'
-              : 'After the setback at Kovačevac, the squad approached the river with enemy patrols already on alert.'}</p>}
-            <p className="result-reason">{reason}</p>
+              : 'After the setback at Kovačevac, the squad approached the river with enemy patrols already on alert.')}</p>}
+            <p className="result-reason">{t(reason)}</p>
           </div>
         </div>
-        <div className="dispatch-rule"><b className={`outcome-stamp ${result.success ? 'secured' : ''}`}>{result.success ? 'MISSION SUCCESS' : 'MISSION FAILED'}</b></div>
+        <div className="dispatch-rule"><b className={`outcome-stamp ${result.success ? 'secured' : ''}`}>{t(result.success ? 'MISSION SUCCESS' : 'MISSION FAILED')}</b></div>
         <div className="score-grid">
-          <div><strong>{result.score}</strong><Label>MISSION SCORE</Label></div>
-          <div><strong>{result.cleared}/{result.total}</strong><Label>OBSTACLES CLEARED</Label></div>
-          <div><strong>{result.alert}%</strong><Label>FINAL ALERT</Label></div>
-          <div><strong>{result.wounded}</strong><Label>WOUNDED</Label></div>
+          <div><strong>{number.format(result.score)}</strong><Label>{t('MISSION SCORE')}</Label></div>
+          <div><strong>{number.format(result.cleared)}/{number.format(result.total)}</strong><Label>{t('OBSTACLES CLEARED')}</Label></div>
+          <div><strong>{percent.format(result.alert / 100)}</strong><Label>{t('FINAL ALERT')}</Label></div>
+          <div><strong>{number.format(result.wounded)}</strong><Label>{t('WOUNDED')}</Label></div>
         </div>
         {final && (
           <>
@@ -131,35 +144,37 @@ export function Debrief({ game, now, leave, request, phone = false }) {
                 <path d="m20 2 5.6 11.5L38 15.3l-9 8.8L31.1 37 20 30.9 8.9 37 11 24.1 2 15.3l12.4-1.8Z" />
               </svg>
               <div>
-                <Label>COMRADE OF THE CAMPAIGN</Label>
-                <h3>{mvp?.name} <small>{mvp?.contributions} successful actions</small></h3>
-                <p>Campaign score: {game.results.reduce((sum, r) => sum + r.score, 0)} · No one wins alone.</p>
+                <Label>{t('COMRADE OF THE CAMPAIGN')}</Label>
+                <h3>{mvp?.name} {mvp && <small>{t(mvp.contributions === 1 ? '{count} successful action' : '{count} successful actions', { count: number.format(mvp.contributions) })}</small>}</h3>
+                <p>{t('Campaign score: {score} · No one wins alone.', { score: number.format(game.results.reduce((sum, r) => sum + r.score, 0)) })}</p>
               </div>
             </div>
             <div className="commendations">
-              {result.commendations.map((c, index) => (!phone || c.playerId === game.me.id) && (
-                <article key={c.playerId}>
+              {result.commendations.map((c, index) => {
+                if (phone && c.playerId !== game.me.id) return null;
+                const name = game.players.find(p => p.id === c.playerId)?.name;
+                return <article key={c.playerId}>
                   <div className="dispatch-medal" aria-hidden="true"><Medal index={index % 6} /></div>
                   <div>
-                    <Label>★ {game.players.find(p => p.id === c.playerId)?.name}</Label>
-                    <h3>{c.title}</h3><p>{c.description}</p>
+                    <Label>★ {name}</Label>
+                    <h3>{t(c.title)}</h3><p>{commendationText(c.description, name, t, number)}</p>
                   </div>
-                </article>
-              ))}
+                </article>;
+              })}
             </div>
           </>
         )}
       </div>
       {final ? (
         <div className="rematch-actions">
-          <p>{phone ? 'Stay connected if you want to play again.' : 'Save your playtest report before starting a new campaign.'}</p>
-          {!phone && <button className="button primary" onClick={() => request('rematch')}>Play again with this squad <span aria-hidden="true">↗</span></button>}
-          <button className="text-link" onClick={leave}>{phone ? 'Leave operation' : 'Back to command'} <span aria-hidden="true">↗</span></button>
+          <p>{t(phone ? 'Stay connected if you want to play again.' : 'Save your playtest report before starting a new campaign.')}</p>
+          {!phone && <button className="button primary" onClick={() => request('rematch')}>{t('Play again with this squad')} <span aria-hidden="true">↗</span></button>}
+          <button className="text-link" onClick={leave}>{t(phone ? 'Leave operation' : 'Back to command')} <span aria-hidden="true">↗</span></button>
         </div>
       ) : (
         <div className="next-mission">
-          <Label>UP NEXT / OPERATION: IRON VIADUCT</Label>
-          <p>Catch your breath. Next briefing in <Clock deadline={game.deadline} now={now} compact /></p>
+          <Label>{t('UP NEXT / OPERATION: IRON VIADUCT')}</Label>
+          <p>{t('Catch your breath. Next briefing in')} <Clock deadline={game.deadline} now={now} compact /></p>
         </div>
       )}
     </section>

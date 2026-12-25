@@ -41,6 +41,12 @@ PORT=8080 npm start
 
 On a VPS, build and run a **single Node process** behind an HTTPS reverse proxy that forwards WebSockets and `/socket.io/`. All room state is in that process’s memory; multiple uncoordinated instances will not share rooms. Fonts and artwork are bundled locally; the game does not require internet access after installation.
 
+## Language
+
+Use the language menu in the top bar to choose **English**, **Deutsch**, **Español**, or **Bosanski**. The TV and each phone can use a different language in the same operation. Each browser remembers its choice for the TV and phone separately. On the first visit, the game uses the first supported language in your browser preferences, or English if none match.
+
+Pick a common spoken language before starting: the game translates the screens, but players still need to relay clues aloud. Playtest data exports stay in English so reports from the same operation are comparable.
+
 ## How to play
 
 ### Night 1 — The Town Garrison
@@ -163,7 +169,7 @@ npx playwright install chromium  # one-time browser setup
 npm run test:e2e           # real browser multiplayer tests; ~2 minutes
 ```
 
-The browser suite starts its own production server on port **3002**. It checks responsive layouts and join errors, completes both missions with four real phone-browser controllers, verifies basic phone/host reload, and exercises six-player calibration with independent operator, reader, verifier, and lookout. Screenshots and failure traces are written to `test-results/`.
+The browser suite starts its own production server on port **3002**. It checks responsive layouts and join errors, completes both missions with four phone-browser controllers, verifies basic phone/host reload and mixed-language play, and exercises six-player calibration with independent operator, reader, verifier, and lookout. Screenshots and failure traces are written to `test-results/`.
 
 ## Structure
 

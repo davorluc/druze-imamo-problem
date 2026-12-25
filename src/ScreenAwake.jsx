@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createScreenWakeLock } from './screen-wake-lock.js';
+import { useI18n } from './i18n.jsx';
 
 export function ScreenAwake() {
+  const { t } = useI18n();
   const [status, setStatus] = useState('requesting');
   const controller = useRef(null);
   useEffect(() => {
@@ -20,7 +22,7 @@ export function ScreenAwake() {
     hidden: 'Return to this controller to resume screen stay-awake. The game clock keeps running.',
   };
   return <div className={`screen-awake ${status === 'active' ? 'enabled' : ''}`}>
-    <p role="status">{messages[status]}</p>
-    {['denied', 'released'].includes(status) && <button type="button" className="text-link" onClick={() => controller.current?.retry()}>Retry screen stay-awake</button>}
+    <p role="status">{t(messages[status])}</p>
+    {['denied', 'released'].includes(status) && <button type="button" className="text-link" onClick={() => controller.current?.retry()}>{t('Retry screen stay-awake')}</button>}
   </div>;
 }

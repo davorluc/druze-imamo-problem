@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GearArt } from './Art.jsx';
 import { Label, Clock, EncounterResult, lookoutFor, recentEncounterResult, routeName, gearName } from './FieldDisplay.jsx';
+import { useI18n } from './i18n.jsx';
 import './field.css';
 
 export function NightController({ game, request, now }) {
+  const { t } = useI18n();
   const { me, event, players } = game;
   const training = game.phase === 'TRAINING';
   const result = recentEncounterResult(game, now);
@@ -12,34 +14,35 @@ export function NightController({ game, request, now }) {
   const medic = players.find(p => p.gear === 'medkit');
   const flare = !training && me.gear === 'flare_gun' && <button className={`button ${missing ? 'danger' : 'secondary'}`}
     disabled={me.used || !event || event.final} onClick={() => request('act', { kind: 'flare', eventId: event.id })}>
-    {me.used ? 'Flare spent' : 'Fire emergency flare'}
+    {t(me.used ? 'Flare spent' : 'Fire emergency flare')}
   </button>;
 
   return <section className={`phone-night field-controller${training ? ' field-training night-mode' : ''}`}>
     {result ? <EncounterResult result={result} players={players} /> : <MiniGame key={`${event?.id || 'idle'}:${event?.stage || event?.type}`}
       game={game} request={request} now={now} training={training} emergency={missing && <div className="flare-call" role="alert">
-        <strong>Required equipment missing</strong>
-        {event.final || !carrier || carrier.used ? <p>Emergency bypass unavailable.</p> : flare || <p>Call for {carrier.name} to fire the emergency flare now!</p>}
+        <strong>{t('Required equipment missing')}</strong>
+        {event.final || !carrier || carrier.used ? <p>{t('Emergency bypass unavailable.')}</p> : flare || <p>{t('Call for {name} to fire the emergency flare now!', { name: carrier.name })}</p>}
       </div>} />}
     {!training && <>
-      <div className="phone-section-heading"><Label>NIGHT / {routeName(me.route)}</Label><Clock deadline={game.deadline} now={now} compact /></div>
-      <div className="phone-alert"><span>ENEMY ALERT</span><b>{game.alert}%</b></div>
-      {me.wounded && <div className="wounded-notice">✚ You are wounded. You can still act. {!medic ? 'No medic in the squad.' : medic.used ? 'Treatment spent.' : medic.id === me.id ? 'You can treat yourself.' : `Ask ${medic.name} for treatment.`}</div>}
-      <div className="phone-loadout"><Label>YOUR EQUIPMENT</Label><strong><GearArt id={me.gear} /> {gearName(me.gear)}</strong>
+      <div className="phone-section-heading"><Label>{t('NIGHT / {route}', { route: routeName(me.route, t) })}</Label><Clock deadline={game.deadline} now={now} compact /></div>
+      <div className="phone-alert"><span>{t('ENEMY ALERT')}</span><b>{game.alert}%</b></div>
+      {me.wounded && <div className="wounded-notice">{t('✚ You are wounded. You can still act.')} {!medic ? t('No medic in the squad.') : medic.used ? t('Treatment spent.') : medic.id === me.id ? t('You can treat yourself.') : t('Ask {name} for treatment.', { name: medic.name })}</div>}
+      <div className="phone-loadout"><Label>{t('YOUR EQUIPMENT')}</Label><strong><GearArt id={me.gear} /> {gearName(me.gear, t)}</strong>
         {!missing && flare}
-        {me.gear === 'medkit' && (me.used ? <p>Treatment spent.</p> : <>
-          <p>One field treatment available. {players.some(p => p.wounded) ? 'Select a wounded comrade.' : 'No one is wounded.'}</p>
-          {players.filter(p => p.wounded).map(p => <button className="button secondary" key={p.id} onClick={() => request('act', { kind: 'medkit', target: p.id })}>Treat {p.name}</button>)}
+        {me.gear === 'medkit' && (me.used ? <p>{t('Treatment spent.')}</p> : <>
+          <p>{t('One field treatment available.')} {t(players.some(p => p.wounded) ? 'Select a wounded comrade.' : 'No one is wounded.')}</p>
+          {players.filter(p => p.wounded).map(p => <button className="button secondary" key={p.id} onClick={() => request('act', { kind: 'medkit', target: p.id })}>{t('Treat {name}', { name: p.name })}</button>)}
         </>)}
       </div>
-      <div className="field-log"><Label>LATEST FIELD REPORT</Label><p>{game.log[0]?.text}</p></div>
+      <div className="field-log"><Label>{t('LATEST FIELD REPORT')}</Label><p>{game.log[0] && t(game.log[0].text)}</p></div>
     </>}
   </section>;
 }
 
 function MiniGame({ game, request, now, training, emergency }) {
+  const { t } = useI18n();
   const { event: e, me: { assignment }, players } = game;
-  if (!e) return <div className="phone-idle"><div className="radar-icon">⌖</div><Label>{training ? 'TRAINING' : 'KEEP MOVING'}</Label><h1>{training ? 'Stand by for radio practice.' : 'Stay sharp.'}</h1><p>Watch this screen and listen to your squad.</p></div>;
+  if (!e) return <div className="phone-idle"><div className="radar-icon">⌖</div><Label>{t(training ? 'TRAINING' : 'KEEP MOVING')}</Label><h1>{t(training ? 'Stand by for radio practice.' : 'Stay sharp.')}</h1><p>{t('Watch this screen and listen to your squad.')}</p></div>;
   const detonation = e.stage === 'detonation';
   const role = detonation ? 'hold' : assignment?.role;
   const reading = role === 'reader' || role === 'verifier';
@@ -47,17 +50,18 @@ function MiniGame({ game, request, now, training, emergency }) {
   let instruction = assignment?.instruction;
   if (role === 'hold' && e.type !== 'hold') instruction = e.lookoutDone ? 'Cover secured. The operator can act now.' : 'You are the lookout. Hold until cover is confirmed.';
   if (detonation) instruction = 'Charge armed. Everyone press and hold together until detonation.';
+  const heading = t(detonation ? 'FINAL / ALL PLAYERS' : role === 'operator' ? 'YOUR PANEL IS LIVE' : role?.toUpperCase() || '');
   return <div className={`phone-event role-${role}${detonation ? ' detonation' : ''}`}>
-    <div className="phone-section-heading"><Label>{training && 'TRAINING / '}{detonation ? 'FINAL / ALL PLAYERS' : role === 'operator' ? 'YOUR PANEL IS LIVE' : role?.toUpperCase()}</Label>
+    <div className="phone-section-heading"><Label>{training ? t('TRAINING / {role}', { role: heading }) : heading}</Label>
       {e.deadline != null && <Clock deadline={e.deadline} now={now} compact />}
     </div>
-    <h1>{e.title}</h1>
+    <h1>{t(e.title)}</h1>
     {emergency || <>
-      <div className="assignment-instruction"><Label>{reading ? 'READ THIS ALOUD — DO NOT SHOW YOUR SCREEN' : 'YOUR ORDERS'}</Label><p>{instruction}</p></div>
+      <div className="assignment-instruction"><Label>{t(reading ? 'READ THIS ALOUD — DO NOT SHOW YOUR SCREEN' : 'YOUR ORDERS')}</Label><p>{instruction && t(instruction)}</p></div>
       {role === 'operator' && <OperatorPanel game={game} request={request} />}
       {role === 'hold' && <HoldPanel key={String(game.paused)} game={game} request={request} now={now} detonation={detonation} />}
-      {reading && <div className="reader-footer"><span>↗</span><p>Find <b>{operator?.name}</b>. They have the controls. You have the answer.</p></div>}
-      {role === 'support' && <p className="field-note">Keep the channel clear. Help relay the message.</p>}
+      {reading && <div className="reader-footer"><span>↗</span><p>{t('Find {name}. They have the controls. You have the answer.', { name: operator?.name ?? '' })}</p></div>}
+      {role === 'support' && <p className="field-note">{t('Keep the channel clear. Help relay the message.')}</p>}
     </>}
   </div>;
 }
@@ -78,8 +82,9 @@ function useFault() {
 }
 
 function Wire({ color, selected, onSelect }) {
+  const { t } = useI18n();
   const cable = selected ? 'M9 21 C34 21 48 4 74 12 M106 30 C132 38 146 21 171 21' : 'M9 21 C80 -9 100 51 171 21';
-  return <button aria-label={`Select ${color} wire`} aria-pressed={selected} className={`wire ${color}${selected ? ' cut' : ''}`} onClick={onSelect}>
+  return <button aria-label={t(`Select ${color} wire`)} aria-pressed={selected} className={`wire ${color}${selected ? ' cut' : ''}`} onClick={onSelect}>
     <svg viewBox="0 0 180 42" aria-hidden="true" fill="none">
       {selected && <g stroke="#fda662" strokeWidth="2"><path d="M72 10l14 3m-14 0 12 4m-12-1 10 4M108 32l-14-3m14 0-12-4m12 1-10-4" /></g>}
       <path d={cable} stroke="#080d0b" strokeWidth="15" />
@@ -88,11 +93,12 @@ function Wire({ color, selected, onSelect }) {
       <path d={cable} stroke="#fff7" strokeWidth="2" transform="translate(0 -3)" />
       {[9,171].map(cx => <g key={cx}><circle cx={cx} cy="21" r="8" fill="#a49266" stroke="#141711" strokeWidth="2" /><path d={`M${cx-4} 24l8-6`} stroke="#352e21" strokeWidth="3" /></g>)}
     </svg>
-    <b>{selected && '✓ '}{color.toUpperCase()}</b>
+    <b>{selected && '✓ '}{t(color.toUpperCase())}</b>
   </button>;
 }
 
 function Scope({ x, y }) {
+  const { t } = useI18n();
   return <div className="scope">
     <svg viewBox="0 0 240 110" aria-hidden="true">
       <circle cx="166" cy="26" r="16" fill="#e7eab5" />
@@ -111,11 +117,12 @@ function Scope({ x, y }) {
         <path strokeWidth="5" strokeDasharray="1 7" d="M-40 0h34M8 0h34M0-40v34M0 8v34" />
       </g>
     </svg>
-    <small>W {x} / E {y}</small>
+    <small>{t('W {x} / E {y}', { x, y })}</small>
   </div>;
 }
 
 function OperatorPanel({ game, request }) {
+  const { t, locale } = useI18n();
   const e = game.event;
   const lookout = lookoutFor(game);
   const [value, setValue] = useState('');
@@ -140,28 +147,29 @@ function OperatorPanel({ game, request }) {
     }
     finally { setSending(false); }
   }
+  const frequencyText = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(frequency / 10);
   return <div className={`machine-panel${fault ? ' fault' : ''}`}>
-    <div className="instrument-plate" aria-hidden="true"><i className={`pilot${!blocked ? ' lit' : ''}`} />{fault ? 'CHECK INPUT' : sending ? 'SENDING' : blocked ? 'STANDBY' : 'READY'}</div>
+    <div className="instrument-plate" aria-hidden="true"><i className={`pilot${!blocked ? ' lit' : ''}`} />{t(fault ? 'CHECK INPUT' : sending ? 'SENDING' : blocked ? 'STANDBY' : 'READY')}</div>
     {e.type === 'wire' && <>
-      <Label>SELECT A WIRE / THEN {e.final ? 'ARM' : 'DISABLE ALARM'}</Label>
+      <Label>{t(e.final ? 'SELECT A WIRE / THEN ARM' : 'SELECT A WIRE / THEN DISABLE ALARM')}</Label>
       <div className="wire-panel">{['red','blue','yellow','green'].map(color => <Wire key={color} color={color} selected={value === color} onSelect={() => { pulse(14); setValue(color); }} />)}</div>
     </>}
     {e.type === 'radio' && <>
       <div className="frequency-display">
-        <label htmlFor="frequency">TUNE FREQUENCY</label>
-        {(frequency/10).toFixed(1)} <small>MHz</small>
+        <label htmlFor="frequency">{t('TUNE FREQUENCY')}</label>
+        {frequencyText} <small>MHz</small>
         <div className="dial-scale" aria-hidden="true"><i style={{ left: `${frequency-400}%` }} /></div>
         <div className="range-labels" aria-hidden="true">{[40,42,44,46,48,50].map(n => <span key={n}>{n}</span>)}</div>
       </div>
-      <input id="frequency" type="range" min="400" max="500" value={frequency} aria-valuetext={`${(frequency/10).toFixed(1)} MHz`} onChange={ev => tune(Number(ev.target.value))} />
-      <div className="fine-tune"><button aria-label="Decrease frequency" disabled={frequency === 400} onClick={() => tune(frequency-1, true)}>−</button><span>FINE TUNE / 0.1 MHz</span><button aria-label="Increase frequency" disabled={frequency === 500} onClick={() => tune(frequency+1, true)}>+</button></div>
+      <input id="frequency" type="range" min="400" max="500" value={frequency} aria-valuetext={`${frequencyText} MHz`} onChange={ev => tune(Number(ev.target.value))} />
+      <div className="fine-tune"><button aria-label={t('Decrease frequency')} disabled={frequency === 400} onClick={() => tune(frequency-1, true)}>−</button><span>{t('FINE TUNE / 0.1 MHz')}</span><button aria-label={t('Increase frequency')} disabled={frequency === 500} onClick={() => tune(frequency+1, true)}>+</button></div>
     </>}
     {e.type === 'sniper' && <>
       <Scope x={x} y={y} />
-      <label htmlFor="windage">WINDAGE / {x}</label><input id="windage" type="range" min="1" max="9" value={x} onChange={ev => { pulse(6); setX(Number(ev.target.value)); }} />
-      <label htmlFor="elevation">ELEVATION / {y}</label><input id="elevation" type="range" min="1" max="9" value={y} onChange={ev => { pulse(6); setY(Number(ev.target.value)); }} />
+      <label htmlFor="windage">{t('WINDAGE / {x}', { x })}</label><input id="windage" type="range" min="1" max="9" value={x} onChange={ev => { pulse(6); setX(Number(ev.target.value)); }} />
+      <label htmlFor="elevation">{t('ELEVATION / {y}', { y })}</label><input id="elevation" type="range" min="1" max="9" value={y} onChange={ev => { pulse(6); setY(Number(ev.target.value)); }} />
     </>}
-    {needsPin && <div className="pin-row"><label htmlFor="pin">SECOND READER’S CODE</label>
+    {needsPin && <div className="pin-row"><label htmlFor="pin">{t('SECOND READER’S CODE')}</label>
       <input id="pin" inputMode="numeric" autoComplete="off" enterKeyHint="done" maxLength={3} value={pin} placeholder="000"
         onFocus={ev => ev.currentTarget.select()} onKeyDown={ev => { if (ev.key === 'Enter') ev.currentTarget.blur(); }}
         onChange={ev => {
@@ -170,11 +178,11 @@ function OperatorPanel({ game, request }) {
           if (digits.length === 3) ev.currentTarget.blur();
         }} />
     </div>}
-    {lookout && <p className={`cover-status${e.lookoutDone ? ' secured' : ''}`} role="status">{e.lookoutDone ? '✓ Cover secured' : `Waiting for ${lookout.name} to secure cover`}</p>}
-    {e.type === 'wire' && <button className="button danger" disabled={blocked} onClick={() => submit({ value })}>{e.final ? 'Arm detonator' : 'Disable alarm'} <span aria-hidden="true">⚡</span></button>}
-    {e.type === 'radio' && <button className="button primary" disabled={blocked} onClick={() => submit({ value: frequency })}>Transmit identification <span aria-hidden="true">↗</span></button>}
-    {e.type === 'sniper' && <button className="button danger" disabled={blocked} onClick={() => submit({ x, y })}>Take the shot <span aria-hidden="true">⌖</span></button>}
-    {e.type === 'interrupt' && <><Label>RELAY THE ENEMY APPROACH DIRECTION</Label><div className="direction-grid">{['NORTH','EAST','SOUTH','WEST'].map(direction => <button className={`button secondary bearing-${direction}`} key={direction} disabled={blocked} onClick={() => submit({ value: direction })}>{direction}</button>)}</div></>}
+    {lookout && <p className={`cover-status${e.lookoutDone ? ' secured' : ''}`} role="status">{e.lookoutDone ? t('✓ Cover secured') : t('Waiting for {name} to secure cover', { name: lookout.name })}</p>}
+    {e.type === 'wire' && <button className="button danger" disabled={blocked} onClick={() => submit({ value })}>{t(e.final ? 'Arm detonator' : 'Disable alarm')} <span aria-hidden="true">⚡</span></button>}
+    {e.type === 'radio' && <button className="button primary" disabled={blocked} onClick={() => submit({ value: frequency })}>{t('Transmit identification')} <span aria-hidden="true">↗</span></button>}
+    {e.type === 'sniper' && <button className="button danger" disabled={blocked} onClick={() => submit({ x, y })}>{t('Take the shot')} <span aria-hidden="true">⌖</span></button>}
+    {e.type === 'interrupt' && <><Label>{t('RELAY THE ENEMY APPROACH DIRECTION')}</Label><div className="direction-grid">{['NORTH','EAST','SOUTH','WEST'].map(direction => <button className={`button secondary bearing-${direction}`} key={direction} disabled={blocked} onClick={() => submit({ value: direction })}>{t(direction)}</button>)}</div></>}
   </div>;
 }
 
@@ -199,6 +207,7 @@ function Searchlight() {
 }
 
 function HoldPanel({ game, request, now, detonation }) {
+  const { t, locale } = useI18n();
   const { event: e, players, speed } = game;
   const secured = e.type !== 'hold' && e.lookoutDone;
   const duration = 3000 * speed;
@@ -241,7 +250,7 @@ function HoldPanel({ game, request, now, detonation }) {
     };
   }, [e.id]);
   const group = e.participants.length > 1;
-  const remaining = Math.ceil((1 - progress) * duration / 100) / 10;
+  const remaining = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(Math.ceil((1 - progress) * duration / 100) / 10);
   return <>
     <button className={`hold-button${holding ? ' holding' : ''}${secured ? ' secured' : ''}${fault ? ' fault' : ''}`} style={{ '--progress': progress }}
       aria-pressed={holding} aria-disabled={secured} onContextMenu={ev => ev.preventDefault()}
@@ -255,14 +264,14 @@ function HoldPanel({ game, request, now, detonation }) {
       onKeyDown={ev => { if ([' ', 'Enter'].includes(ev.key)) { ev.preventDefault(); if (!ev.repeat) press(ev.key); } }}
       onKeyUp={ev => { if ([' ', 'Enter'].includes(ev.key)) { ev.preventDefault(); release(ev.key); } }} onBlur={() => release(active.current)}>
       {detonation ? <i className="plunger" aria-hidden="true" /> : <Searchlight />}
-      <span>{secured ? '✓ COVER SECURED' : detonation ? holding ? 'HOLD STEADY…' : 'HOLD TO DETONATE' : holding ? 'STAY DOWN…' : 'PRESS & HOLD'}</span>
-      <small>{secured ? 'YOU CAN RELEASE' : progress === 1 ? 'KEEP HOLDING · CONFIRMING…' : `${remaining} SECONDS${group ? ' TOGETHER' : ''}`}</small>
+      <span>{t(secured ? '✓ COVER SECURED' : detonation ? holding ? 'HOLD STEADY…' : 'HOLD TO DETONATE' : holding ? 'STAY DOWN…' : 'PRESS & HOLD')}</span>
+      <small>{secured ? t('YOU CAN RELEASE') : progress === 1 ? t('KEEP HOLDING · CONFIRMING…') : t(group ? '{seconds} SECONDS TOGETHER' : '{seconds} SECONDS', { seconds: remaining })}</small>
     </button>
     {!secured && <div className="hold-feedback" role="status">
       {group && <div className="relay-lamps" aria-hidden="true">{e.participants.map(id => <i key={id} className={`pilot${e.holds.includes(id) ? ' lit' : ''}`} />)}</div>}
-      <strong>{group ? `${e.holds.length} / ${e.participants.length} comrades holding` : holding ? 'Holding cover…' : 'Ready to take cover'}</strong>
-      {group && waiting.length > 0 && <p>Not holding: {waiting.map(id => players.find(p => p.id === id)?.name).join(', ')}</p>}
-      <p className="field-note">{group ? 'Everyone must hold together. Releasing resets group progress.' : 'Keep holding until confirmed.'}</p>
+      <strong>{group ? t('{count} / {total} comrades holding', { count: e.holds.length, total: e.participants.length }) : t(holding ? 'Holding cover…' : 'Ready to take cover')}</strong>
+      {group && waiting.length > 0 && <p>{t('Not holding: {names}', { names: waiting.map(id => players.find(p => p.id === id)?.name).join(', ') })}</p>}
+      <p className="field-note">{t(group ? 'Everyone must hold together. Releasing resets group progress.' : 'Keep holding until confirmed.')}</p>
     </div>}
   </>;
 }

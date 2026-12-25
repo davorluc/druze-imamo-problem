@@ -1,7 +1,21 @@
 import React, { useState } from 'react';
-import { formatPlaytestReport, inactiveStretch } from '../shared/playtest-report.js';
+import { formatPlaytestReport } from '../shared/playtest-report.js';
+import { useI18n } from './i18n.jsx';
 
 export function PlaytestPanel({ request, storage }) {
+  const { t, locale } = useI18n();
+  const number = new Intl.NumberFormat(locale);
+  const durationFormat = new Intl.NumberFormat(locale, {
+    style: 'unit', unit: 'second', unitDisplay: locale === 'en' ? 'narrow' : 'short',
+    minimumFractionDigits: 1, maximumFractionDigits: 1,
+  });
+  const seconds = ms => ms == null ? '—' : durationFormat.format(ms / 1000);
+  const inactive = ({ longestInactiveMs, longestInactiveNight: night }) => {
+    const duration = seconds(longestInactiveMs);
+    return night ? t('{duration} (M{mission}, {from}–{to})', {
+      duration, mission: number.format(night.missionIndex + 1), from: seconds(night.fromMs), to: seconds(night.toMs),
+    }) : duration;
+  };
   const [report, setReport] = useState(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,19 +44,36 @@ export function PlaytestPanel({ request, storage }) {
     setBusy(false);
   }
   return <details className="playtest-panel" onToggle={e => { if (e.currentTarget.open && !report) refresh(); }}>
-    <summary>Playtest tools · logs & metrics{storage?.error ? ' · DISK LOGGING ERROR' : ''}</summary>
-    <p>Server-side recording is automatic. Download a report before leaving, or find the logs in the server’s playtests folder. No answer values or private intel are recorded.</p>
-    {storage?.error && <p role="alert" className="red">Disk logging failed: {storage.error}. Download a report now; the in-memory log will not survive a restart.</p>}
-    <div className="playtest-actions"><button className="button secondary" disabled={busy} onClick={refresh}>Refresh metrics</button><button className="button secondary" disabled={busy} onClick={() => download('md')}>Download report (.md)</button><button className="button secondary" disabled={busy} onClick={() => download('json')}>Download data (.json)</button></div>
-    {report && <><div className="eyebrow">{report.status.toUpperCase()} / {report.speed === 1 ? 'NORMAL TIMERS' : 'QUICK DRILL'} / METRICS AS OF {new Date(report.generatedAt).toLocaleTimeString()}</div><div className="playtest-metrics">{[['Encounters', report.summary.encounters], ['Cleared', report.summary.successes], ['Failures', report.summary.failures], ['Timeouts', report.summary.timeouts], ['Wrong answers', report.summary.incorrectAnswers], ['Rejected commands', report.summary.rejectedCommands], ['Disconnects', report.summary.disconnects], ['Score', report.summary.score]].map(([label, value]) => <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>{report.retention.dropped > 0 && <p className="red">Event limit reached. {report.retention.dropped} events omitted; metrics are incomplete.</p>}<p>{report.notes.length} observer notes saved. Reports include phase timings, loadouts, response times, failure causes, connection history, and a timestamped event timeline.</p></>}
-    {report?.players.some(p => p.participation) && <>
-      <div className="eyebrow">NIGHT PARTICIPATION</div>
-      {report.players.filter(p => p.participation).map(({ id, name, participation: p }) => <p key={id}>
-        <strong>{name}</strong> · {p.encounters} encounters · longest inactive: {inactiveStretch(p)}<br />
-        Operator {p.roles.operator} · reader {p.roles.reader} · verifier {p.roles.verifier} · lookout {p.roles.lookout} · hold {p.roles.hold} · missed {p.missedAssignments} · without input {p.withoutInput}
-      </p>)}
-      <p>{report.definitions.participation} {report.definitions.inactivity}</p>
+    <summary>{t('Playtest tools · logs & metrics')}{storage?.error ? ` · ${t('DISK LOGGING ERROR')}` : ''}</summary>
+    <p>{t('Server-side recording is automatic. Download a report before leaving, or find the logs in the server’s playtests folder. No answer values or private intel are recorded.')}</p>
+    {storage?.error && <p role="alert" className="red">{t('Disk logging failed: {error}. Download a report now; the in-memory log will not survive a restart.', { error: t(storage.error) })}</p>}
+    <div className="playtest-actions">
+      <button className="button secondary" disabled={busy} onClick={refresh}>{t('Refresh metrics')}</button>
+      <button className="button secondary" disabled={busy} onClick={() => download('md')}>{t('Download report (.md)')}</button>
+      <button className="button secondary" disabled={busy} onClick={() => download('json')}>{t('Download data (.json)')}</button>
+    </div>
+    {report && <>
+      <div className="eyebrow">{t(report.status).toLocaleUpperCase(locale)} / {t(report.speed === 1 ? 'NORMAL TIMERS' : 'QUICK DRILL')} / {t('METRICS AS OF {time}', { time: new Date(report.generatedAt).toLocaleTimeString(locale) })}</div>
+      <div className="playtest-metrics">{[['Encounters', report.summary.encounters], ['Cleared', report.summary.successes], ['Failures', report.summary.failures], ['Timeouts', report.summary.timeouts], ['Wrong answers', report.summary.incorrectAnswers], ['Rejected commands', report.summary.rejectedCommands], ['Disconnects', report.summary.disconnects], ['Score', report.summary.score]].map(([label, value]) => <div key={label}><strong>{number.format(value)}</strong><span>{t(label)}</span></div>)}</div>
+      {report.retention.dropped > 0 && <p className="red">{t('Event limit reached. {count} events omitted; metrics are incomplete.', { count: number.format(report.retention.dropped) })}</p>}
+      <p>{t('{count} observer notes saved. Reports include phase timings, loadouts, response times, failure causes, connection history, and a timestamped event timeline.', { count: number.format(report.notes.length) })}</p>
     </>}
-    <form onSubmit={saveNote}><label htmlFor="playtest-note">OBSERVER NOTE · NO SENSITIVE INFORMATION</label><textarea id="playtest-note" value={note} maxLength={500} rows={2} placeholder="e.g. Radio operator couldn’t find the transmit button" onChange={e => { setNote(e.target.value); setSaved(false); }} /><button className="button secondary" disabled={busy || !note.trim()}>Save timestamped note</button>{saved && <span role="status"> Note saved.</span>}</form>
+    {report?.players.some(p => p.participation) && <>
+      <div className="eyebrow">{t('NIGHT PARTICIPATION')}</div>
+      {report.players.filter(p => p.participation).map(({ id, name, participation: p }) => <p key={id}>
+        <strong>{name}</strong> · {t('{count} encounters · longest inactive: {duration}', { count: number.format(p.encounters), duration: inactive(p) })}<br />
+        {t('Operator {operator} · reader {reader} · verifier {verifier} · lookout {lookout} · hold {hold} · missed {missed} · without input {noInput}', {
+          operator: number.format(p.roles.operator), reader: number.format(p.roles.reader), verifier: number.format(p.roles.verifier),
+          lookout: number.format(p.roles.lookout), hold: number.format(p.roles.hold), missed: number.format(p.missedAssignments), noInput: number.format(p.withoutInput),
+        })}
+      </p>)}
+      <p>{t(report.definitions.participation)} {t(report.definitions.inactivity)}</p>
+    </>}
+    <form onSubmit={saveNote}>
+      <label htmlFor="playtest-note">{t('OBSERVER NOTE · NO SENSITIVE INFORMATION')}</label>
+      <textarea id="playtest-note" value={note} maxLength={500} rows={2} placeholder={t('e.g. Radio operator couldn’t find the transmit button')} onChange={e => { setNote(e.target.value); setSaved(false); }} />
+      <button className="button secondary" disabled={busy || !note.trim()}>{t('Save timestamped note')}</button>
+      {saved && <span role="status"> {t('Note saved.')}</span>}
+    </form>
   </details>;
 }
