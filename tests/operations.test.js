@@ -58,7 +58,7 @@ async function operation(t) {
   const phones = [];
   for (let i = 0; i < 4; i++) {
     const phone = await client();
-    phone.session = await command(phone, 'join', { code: room.code, name: `Phone ${i}` });
+    phone.session = await command(phone, 'join', { code: room.code, name: `Phone ${i}`, portrait: 5 - i % 3 });
     await command(phone, 'ready', { ready: true });
     phones.push(phone);
   }
@@ -126,10 +126,12 @@ test('final rematch preserves sessions but resets roster state and separates per
   assert.deepEqual(host.state.results, []);
   assert.deepEqual(host.state.players.map(p => p.name), before.players.map(p => p.name));
   assert.deepEqual(host.state.players.map(p => p.connected), [true, true, true, false]);
+  assert.deepEqual(host.state.players.map(p => p.portrait), [5, 4, 3, 5]);
   assert.ok(host.state.players.every(p => !p.ready && !p.locked && !p.gear && !p.route && !p.wounded));
   await command(phones[0], 'ready', { ready: true });
   assert.equal(phones[0].state.me.id, phones[0].session.playerId);
   assert.equal((await command(phones[3], 'join', phones[3].session)).token, phones[3].session.token);
+  assert.equal(phones[3].state.me.portrait, 5);
   await command(stranger, 'resumeHost', room);
   assert.equal(stranger.state.playtestStorage.enabled, true);
   assert.equal(phones[0].state.playtestStorage, undefined);

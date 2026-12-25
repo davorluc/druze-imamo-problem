@@ -278,6 +278,22 @@ test('basic token rejoin preserves identity and slot, but new players cannot ent
   assert.equal(game.join('',p.token).id,p.id);
 });
 
+test('joins accept all six portraits, including duplicates, and default to the joining roster index', () => {
+  const game = new Game('TEST');
+  for (const portrait of [-1, 6, 1.5, '2', null, false, [], {}, NaN, Infinity]) {
+    assert.throws(() => game.join('Invalid', undefined, portrait), { message: 'Choose a valid portrait.' });
+  }
+  assert.equal(game.players.length, 0);
+  for (let portrait = 5; portrait >= 0; portrait--) {
+    assert.equal(game.join(`Comrade ${portrait}`, undefined, portrait).portrait, portrait);
+  }
+  assert.deepEqual(game.snapshot().players.map(p => p.portrait), [5, 4, 3, 2, 1, 0]);
+  game.remove(game.players[1].id);
+  const last = game.join('Newcomer');
+  assert.deepEqual(game.snapshot(last.id).players.map(p => p.portrait), [5, 3, 2, 1, 0, 5]);
+  assert.equal(game.snapshot(last.id).me.portrait, 5);
+});
+
 test('quick drill scales phase timers, obstacles and synchronized holds consistently', () => {
   const {game,advance}=squad(6,.2);game.start();advance(6000);loadout(game, advance);advance(2000);
   assert.equal(game.event.spec.id,'radio');solve(game,advance);assert.equal(game.event,null);

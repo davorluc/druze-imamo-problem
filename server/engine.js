@@ -1,9 +1,13 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Playtest } from './playtest.js';
 import { MISSIONS, GEAR, PHASE_SECONDS, COLORS, PLAYER_COLORS } from '../shared/content.js';
+import { PORTRAIT_COUNT } from '../shared/portraits.js';
 
 const choose = (xs) => xs[randomInt(xs.length)];
 const requireThat = (condition, message) => { if (!condition) throw new Error(message); };
+export function validatePortrait(portrait) {
+  requireThat(portrait === undefined || (Number.isInteger(portrait) && portrait >= 0 && portrait < PORTRAIT_COUNT), 'Choose a valid portrait.');
+}
 export class Game {
   constructor(code, { speed = 1, now = Date.now, onRecord } = {}) {
     this.code = code;
@@ -45,14 +49,15 @@ export class Game {
     return seconds === undefined ? null : seconds * 1000 * this.speed;
   }
   get gearPool() { return GEAR.filter(g => g.id !== 'medkit' || this.players.length >= 5); }
-  join(name, token) {
+  join(name, token, portrait) {
+    validatePortrait(portrait);
     const existing = this.players.find(p => p.token === token);
     if (existing) { this.record('player_rejoined', { playerId: existing.id, wasConnected: existing.connected }); existing.connected = true; return existing; }
     requireThat(this.phase === 'LOBBY', 'This operation has already started. Rejoin from your original browser.');
     requireThat(this.players.length < 6, 'This squad is full (6 comrades maximum).');
     requireThat(typeof name === 'string' && name.trim().length >= 2 && name.trim().length <= 18, 'Use a codename of 2–18 characters.');
     requireThat(!this.players.some(p => p.name.toLowerCase() === name.trim().toLowerCase()), 'That codename is already in use.');
-    const player = { id: randomUUID(), token: randomUUID(), name: name.trim(), connected: true, ready: false, route: null, gear: null, locked: false, wounded: false, used: false, contributions: 0, clues: [], color: PLAYER_COLORS.find(color => !this.players.some(p => p.color === color)) };
+    const player = { id: randomUUID(), token: randomUUID(), name: name.trim(), portrait: portrait ?? this.players.length, connected: true, ready: false, route: null, gear: null, locked: false, wounded: false, used: false, contributions: 0, clues: [], color: PLAYER_COLORS.find(color => !this.players.some(p => p.color === color)) };
     this.players.push(player);
     this.record('player_joined', { playerId: player.id, name: player.name });
     return player;

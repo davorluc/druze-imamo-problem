@@ -165,7 +165,7 @@ const faces = [
 
 export function Portrait({ index = 0 }) {
   const reverse = index === 1 || index === 4;
-  return <svg className="portrait" viewBox="0 0 100 120" fill={ink} aria-hidden="true">
+  return <svg className="portrait" data-portrait={index} viewBox="0 0 100 120" fill={ink} aria-hidden="true">
     <path fill={paper} d="M0 0H100V120H0Z"/>
     {repeat(19, i => <path d={`M0 ${19 + i * 5}l100 -47v1Z`}/>)}
     <g transform={reverse ? 'translate(100) scale(-1 1)' : undefined}>

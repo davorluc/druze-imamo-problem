@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { io } from 'socket.io-client';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
@@ -35,27 +36,42 @@ test('Socket.io validates host authority, roster capacity, private snapshots and
     return s;
   }
   const send=(s,event,data={})=>s.timeout(3000).emitWithAck(event,data);
+  async function until(s, matches) {
+    const signal=AbortSignal.timeout(3000);
+    while (!matches(s.state)) await once(s,'state',{signal});
+  }
   const host=await client();const room=await send(host,'create',{fast:true});
   assert.equal(room.ok,true);assert.match(room.code,/^[A-Z]{4}$/);
+  const stranger=await client();
+  const invalidPortrait={ok:false,error:'Choose a valid portrait.'};
+  assert.deepEqual(await send(stranger,'join',{code:room.code,name:'Invalid',portrait:'5'}),invalidPortrait);
+  assert.deepEqual(await send(stranger,'join',{code:'?',portrait:6}),invalidPortrait);
+  assert.deepEqual(await send(stranger,'join',{code:room.code,token:'stale',portrait:null}),invalidPortrait);
   const phones=[];const credentials=[];
   for(let i=0;i<6;i++) {
     const phone=await client();phones.push(phone);
-    const response=await send(phone,'join',{code:room.code,name:`Phone ${i+1}`});
+    const response=await send(phone,'join',{code:room.code,name:`Phone ${i+1}`,...(i<2?{portrait:5}:{})});
     assert.equal(response.ok,true);credentials.push(response);
     assert.equal((await send(phone,'ready',{ready:true})).ok,true);
   }
-  const stranger=await client();
+  await until(host,state=>state?.players.length===6);
+  assert.deepEqual(host.state.players.map(p=>p.portrait),[5,5,2,3,4,5]);
+  assert.equal(phones[0].state.me.portrait,5);
+  assert.deepEqual(await send(phones[0],'join',{code:room.code,token:credentials[0].token,portrait:null}),invalidPortrait);
+  assert.equal(phones[0].state.me.connected,true);
   assert.match((await send(stranger,'join',{code:room.code,name:'Seventh'})).error,/full/);
   assert.match((await send(stranger,'resumeHost',{code:room.code,token:'wrong'})).error,/expired/);
   assert.match((await send(phones[0],'overview')).error,/Only the host/);
   assert.equal((await send(host,'overview')).ok,true);
   assert.equal(host.state.phase,'OVERVIEW');
-  assert.equal(phones[0].state.phase,'OVERVIEW');assert.equal(phones[0].state.deadline,null);
+  await until(phones[0],state=>state?.phase==='OVERVIEW');
+  assert.equal(phones[0].state.deadline,null);
   assert.match((await send(phones[0],'start')).error,/Only the host/);
   assert.match((await send(phones[0],'backToLobby')).error,/Only the host/);
   assert.equal((await send(host,'start')).ok,true);
   assert.equal(host.state.phase,'BRIEFING');assert.equal(host.state.me,null);
   assert.ok(host.state.players.every(p=>!p.token&&!p.clues));
+  await until(phones[0],state=>state?.phase==='BRIEFING');
   assert.equal(phones[0].state.me.clues.length,2);
   assert.equal(phones[0].state.mission.clues,undefined);
   assert.equal(phones[0].state.playtestStorage,undefined);
@@ -65,8 +81,9 @@ test('Socket.io validates host authority, roster capacity, private snapshots and
   assert.equal((await send(host,'playtestNote',{text:'Players understood the briefing'})).ok,true);
   assert.match((await send(stranger,'join',{code:room.code,name:'Latecomer'})).error,/already started/);
   const returning=await client();
-  assert.equal((await send(returning,'join',{code:room.code,token:credentials[0].token})).ok,true);
+  assert.equal((await send(returning,'join',{code:room.code,token:credentials[0].token,portrait:0})).ok,true);
   assert.equal(returning.state.me.id,credentials[0].playerId);
+  assert.equal(returning.state.me.portrait,5);
   assert.equal(returning.state.players.length,6);
   assert.match((await send(phones[0],'ready',{ready:true})).error,/Room not found/);
   const newHost=await client();

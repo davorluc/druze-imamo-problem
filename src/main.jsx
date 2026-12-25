@@ -14,6 +14,7 @@ import './command.css';
 import { OperationOverview } from './OperationOverview.jsx';
 import './language.css';
 import { LanguagePicker, LanguageProvider, useI18n } from './i18n.jsx';
+import { PORTRAIT_COUNT } from '../shared/portraits.js';
 
 const socket = io({ autoConnect: false });
 const phases = {
@@ -45,6 +46,7 @@ function App() {
   const [error, setError] = useState('');
   const [code, setCode] = useState(new URLSearchParams(location.search).get('room') || '');
   const [name, setName] = useState('');
+  const [portrait, setPortrait] = useState(undefined);
   const [fast, setFast] = useState(false);
   const [now, setNow] = useState(Date.now());
   const offset = useRef(0);
@@ -180,7 +182,7 @@ function App() {
   async function join(e) {
     e.preventDefault();
     setBusy(true);
-    const r = await request('join', { code, name });
+    const r = await request('join', { code, name, portrait });
     if (r) saveSession({ ...r, name });
     setBusy(false);
   }
@@ -287,6 +289,19 @@ function App() {
                 required
                 autoComplete="nickname"
               />
+              <fieldset className="portrait-picker" disabled={busy}>
+                <legend>{t('CHOOSE YOUR PORTRAIT (OPTIONAL)')}</legend>
+                <div className="portrait-options">
+                  {Array.from({ length: PORTRAIT_COUNT }, (_, index) => <label key={index}>
+                    <input type="radio" name="portrait" value={index} checked={portrait === index}
+                      aria-label={t('Portrait {number}', { number: index + 1 })} onChange={() => setPortrait(index)} />
+                    <span className="portrait-option">
+                      <Portrait index={index} />
+                      <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                    </span>
+                  </label>)}
+                </div>
+              </fieldset>
               <button className="button primary" disabled={!connected || busy}>
                 {t(busy ? 'Establishing contact…' : 'Join the resistance')} <Arrow />
               </button>
@@ -577,7 +592,7 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                     const p = game.players[i];
                     return (
                       <div className={`roster-slot ${p ? 'occupied' : ''}`} key={p?.id || i}>
-                        {p && <Portrait index={i} />}
+                        {p && <Portrait index={p.portrait} />}
                         <span className="roster-number" style={p ? { borderColor: p.color } : {}}>
                           {p && <Insignia index={i} />}
                           {String(i + 1).padStart(2, '0')}

@@ -14,7 +14,7 @@ function Lobby({ game, index, request, leave }) {
       <div className="phone-pass">
         <div className="pass-band"><span>{t('FIELD IDENTIFICATION')}</span> {t('NO. 0{number}', { number: index + 1 })}</div>
         <div className="pass-body">
-          <div className="pass-photo" aria-hidden="true"><Portrait index={index} /></div>
+          <div className="pass-photo" aria-hidden="true"><Portrait index={me.portrait} /></div>
           <div>
             <Label>{t('COMRADE')}</Label>
             <h2>{me.name}</h2>

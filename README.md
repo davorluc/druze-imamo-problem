@@ -18,7 +18,8 @@ Open **http://localhost:5173/tv** on the host computer. Keep both processes runn
 1. Connect the host and phones to the **same Wi-Fi**.
 2. Create an operation on the host. The TV shows a four-letter code and QR code.
 3. Scan the QR code, or open **http://HOST-LAN-IP:5173/play** and enter the code.
-4. Enter codenames and tap **I’m ready**. The host can begin with 4–6 ready, connected comrades.
+4. Enter a codename, optionally choose a portrait, and join. The portrait appears on your field pass and on the shared screen.
+5. Tap **I’m ready**. The host can begin with 4–6 ready, connected comrades.
 
 When hosting from `localhost`, the QR code automatically uses a detected LAN address instead. If your machine has multiple adapters/VPNs, open **“Phones can’t connect?”** under the QR code and select the correct address or paste a complete public base URL. The server prints LAN addresses at startup.
 

@@ -4,7 +4,7 @@ import { Server } from 'socket.io';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { randomInt } from 'node:crypto';
-import { Game } from './engine.js';
+import { Game, validatePortrait } from './engine.js';
 import { PlaytestStore } from './playtest.js';
 
 const app = express();
@@ -100,12 +100,13 @@ io.on('connection', socket => {
     game.setHostConnected(true, 'resumed');
     return { code: game.code, token };
   });
-  on('join', ({ code, name, token }) => {
+  on('join', ({ code, name, token, portrait }) => {
+    validatePortrait(portrait);
     const game = rooms.get(String(code).trim().toUpperCase());
     if (!game) throw new Error('No operation with that code. Check the TV and try again.');
     if (token !== undefined && !game.players.some(p => p.token === token)) throw new Error('Player session expired. Join the operation again.');
     if (socket.data.code) detach(socket);
-    const player = game.join(name, token);
+    const player = game.join(name, token, portrait);
     if (game.event?.holds) delete game.event.holds[player.id];
     for (const other of io.sockets.sockets.values()) if (other.id !== socket.id && other.data.playerId === player.id) { other.emit('superseded'); other.data = {}; }
     socket.data = { code: game.code, playerId: player.id };
@@ -132,8 +133,8 @@ io.on('connection', socket => {
     const next = newGame(game.code, game.speed);
     next.hostToken = game.hostToken;
     next.setHostConnected(true);
-    for (const { id, token, name, color, connected } of game.players) {
-      next.players.push({ id, token, name, color, connected, ready: false, route: null, gear: null, locked: false, wounded: false, used: false, contributions: 0, clues: [] });
+    for (const { id, token, name, color, portrait, connected } of game.players) {
+      next.players.push({ id, token, name, color, portrait, connected, ready: false, route: null, gear: null, locked: false, wounded: false, used: false, contributions: 0, clues: [] });
       next.record('player_joined', { playerId: id, name });
       if (!connected) next.record('player_disconnected', { playerId: id, reason: 'offline_at_rematch', eventId: null });
     }
