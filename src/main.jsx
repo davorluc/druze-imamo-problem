@@ -15,6 +15,7 @@ import { OperationOverview } from './OperationOverview.jsx';
 import './language.css';
 import { LanguagePicker, LanguageProvider, useI18n } from './i18n.jsx';
 import { PORTRAIT_COUNT } from '../shared/portraits.js';
+import { createTvAudio } from './tv-audio.js';
 
 const socket = io({ autoConnect: false });
 const phases = {
@@ -51,8 +52,7 @@ function App() {
   const [now, setNow] = useState(Date.now());
   const offset = useRef(0);
   const [sound, setSound] = useState(false);
-  const audio = useRef(null);
-  const lastEvent = useRef(null);
+  const [tvAudio] = useState(() => isPhone ? null : createTvAudio());
   const [joinOrigin, setJoinOrigin] = useState(location.origin);
   const [addresses, setAddresses] = useState([]);
   function request(event, data = {}) {
@@ -78,6 +78,7 @@ function App() {
     sessionStorage.setItem(storageKey, JSON.stringify(value));
   }
   function clearSession(message = '') {
+    tvAudio?.reset();
     session.current = null;
     sessionStorage.removeItem(storageKey);
     setGame(null);
@@ -112,9 +113,13 @@ function App() {
       offset.current = timestamp - Date.now();
       setNow(timestamp);
       setGame(state);
+      tvAudio?.accept(state);
     };
     socket.on('connect', onConnect);
-    socket.on('disconnect', () => setConnected(false));
+    socket.on('disconnect', () => {
+      tvAudio?.reset();
+      setConnected(false);
+    });
     socket.on('state', onState);
     socket.on('removed', () => clearSession('You were removed from this squad by the host.'));
     socket.on('expired', () => clearSession('This room expired. Start a fresh operation.'));
@@ -137,26 +142,10 @@ function App() {
       clearInterval(tick);
       socket.removeAllListeners();
       socket.disconnect();
+      tvAudio?.dispose();
     };
   }, []);
   const signal = game?.event && `${game.event.id}:${game.event.stage}`;
-  useEffect(() => {
-    if (sound && signal && lastEvent.current !== signal && audio.current) {
-      const ctx = audio.current;
-      [0, 0.15, 0.3].forEach((delay) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.frequency.value = 580;
-        gain.gain.setValueAtTime(0.045, ctx.currentTime + delay);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.12);
-        osc.start(ctx.currentTime + delay);
-        osc.stop(ctx.currentTime + delay + 0.13);
-      });
-    }
-    lastEvent.current = signal;
-  }, [signal, sound]);
   useLayoutEffect(() => {
     if (!isPhone) window.scrollTo(0, 0);
   }, [isPhone, game?.phase]);
@@ -191,16 +180,12 @@ function App() {
     clearSession();
   }
   function toggleSound() {
-    if (!sound) {
-      const Context = window.AudioContext || window.webkitAudioContext;
-      if (Context) {
-        try {
-          audio.current ||= new Context();
-          audio.current.resume().catch(() => setSound(false));
-        } catch { return; }
-      }
+    if (sound) {
+      tvAudio?.mute();
+      setSound(false);
+    } else {
+      setSound(tvAudio?.enable(() => setSound(false)) ?? false);
     }
-    setSound(!sound);
   }
   const clockNow = game?.paused ? game.serverNow : now;
   const joinUrl = `${joinOrigin}/play?room=${game?.code || ''}`;
@@ -226,14 +211,14 @@ function App() {
               {t("ROOM /")} <b>{game.code}</b>
             </span>
           )}
-          <button
+          {!isPhone && <button
             className="icon-button"
             onClick={toggleSound}
             aria-label={t(sound ? 'Mute sound' : 'Enable sound')}
             title={t(sound ? 'Mute sound' : 'Enable sound')}
           >
             {sound ? '♪' : '♫̸'}
-          </button>
+          </button>}
         </div>
       </header>
       {!connected && game && (

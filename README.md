@@ -109,7 +109,7 @@ Keep the controller **foregrounded**. Wake-lock does not prevent manual locking,
 
 Select **Quick drill** before creating a room for **5× faster timers**, including 0.6-second holds and 2.8-second encounter windows. This is intentionally brisk: use it for smoke tests, not a first playthrough.
 
-Creating a room enables radio cues on the host where supported. Use the music-note button to mute or re-enable them after refreshing. Browsers require a user gesture before playing synthesized field-radio cues; no copyrighted recordings are used.
+Creating a room enables sound on the TV where supported. Brief cues announce new obstacles, clears, and failures; the final hold stays quiet until it resolves. Phones don’t play these cues. Use the sound button to mute or re-enable them after refreshing. Browsers require a user gesture before playing audio.
 
 ## Playtest logs and metrics
 

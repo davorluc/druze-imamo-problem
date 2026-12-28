@@ -30,6 +30,15 @@ test('landing and join pages are responsive and room errors are actionable', asy
 test('four real phone browsers win both missions via private instructions and live controls', async ({ browser, page: host }, info) => {
   const contexts=[];const phones=[];const errors=[];
   host.on('pageerror',e=>errors.push(e.message));
+  await host.addInitScript(() => {
+    window.playedCueLengths = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      window.playedCueLengths.push(Math.round(this.buffer.duration * 100));
+      return start.apply(this, args);
+    };
+  });
+  const cueLengths = () => host.evaluate(() => window.playedCueLengths);
   await host.setViewportSize({width:1440,height:1000});
   await host.goto('/tv');
   await host.getByLabel('Quick drill').check();
@@ -60,11 +69,13 @@ test('four real phone browsers win both missions via private instructions and li
   await expect(host.getByRole('heading',{name:'How to play'})).toBeVisible();
   await expect(phones[0].getByRole('heading',{name:'Look at the shared screen.'})).toBeVisible();
   await expect(phones[0].getByRole('button',{name:'Start mission briefing'})).toHaveCount(0);
+  await expect(phones[0].getByRole('button',{name:/^(Enable|Mute) sound$/})).toHaveCount(0);
   await host.reload();
   const continueButton=host.getByRole('button',{name:'Start mission briefing'});
   await expect(continueButton).toBeInViewport({ratio:1});
   await expect(host.locator('.clock')).toHaveCount(0);
   await host.screenshot({path:info.outputPath('how-to-play.png'),fullPage:true});
+  await host.getByRole('button',{name:'Enable sound'}).click();
   await host.getByRole('button',{name:'Practice radio'}).click();
   await expect(host.locator('.live-event')).toContainText('RADIO DRILL');
   await host.getByRole('button',{name:'Pause operation'}).click();
@@ -76,6 +87,7 @@ test('four real phone browsers win both missions via private instructions and li
   await setRange(trainee.locator('#frequency'),Math.round(Number(drill.join(' ').match(/([\d.]+) MHz/)[1])*10));
   await trainee.getByRole('button',{name:'Transmit identification'}).click();
   await expect(host.locator('.overview-actions')).toContainText('Radio contact established');
+  expect(await cueLengths()).toEqual([24, 16]);
   await continueButton.click();
   await expect(host.getByRole('heading',{name:'The Town Garrison'})).toBeVisible();
   expect((await host.locator('.dispatch-art .poster').boundingBox()).height).toBeGreaterThan(300);
@@ -181,6 +193,7 @@ test('four real phone browsers win both missions via private instructions and li
   expect(report.loadouts).toHaveLength(8);
   await expect(host.locator('.commendations article')).toHaveCount(4);
   expect(report.notes[0].text).toContain('watching radio controls');
+  expect((await cueLengths()).filter(length => length === 88)).toEqual([88]);
   expect(report.events.some(e=>e.type==='player_rejoined')).toBeTruthy();
   const markdownDownload=host.waitForEvent('download');
   await host.getByRole('button',{name:'Download report (.md)',exact:true}).click();

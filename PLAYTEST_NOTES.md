@@ -30,7 +30,7 @@ Copy this file for each session, or fill it in directly. Short answers are fine;
 - [ ] Ask players to keep controllers foregrounded.
 - [ ] Use normal timers for the first full squad test.
 - [ ] Check that host playtest tools can save a note and download a report.
-- [ ] Open **Show how to play** once the squad is ready. Check radio cues on the TV. Note whether you used **Practice radio** and how many tries it took before **Start mission briefing**.
+- [ ] Run a five-minute hardware rehearsal on the actual TV, phones, and Wi-Fi. Join by QR, open **Show how to play**, and run **Practice radio** with TV sound enabled. Ask: *Did everyone know when to look up? Could everyone hear the clue being read?* Adjust the TV volume or mute from the top bar if the cues compete with voices. Note how many tries the drill took before **Start mission briefing**.
 - [ ] If a phone disconnects, use **Pause operation** on the TV. Reconnect in the same tab, resume, and restart unfinished holds. Note the interruption.
 - [ ] Save the JSON and Markdown before a rematch. **Play again with this squad** keeps the room but starts a fresh report.
 - [ ] Decide how much explanation to give beyond the guide, and record it below.
