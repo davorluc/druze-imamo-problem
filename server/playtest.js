@@ -7,13 +7,14 @@ function assignedRole(event, id) {
   if (event.type === 'detonation_started') return event.participants && !event.participants.includes(id) ? null : 'hold';
   if (event.missingGear) return null;
   if (event.encounterType === 'hold') return event.participants.includes(id) ? 'hold' : null;
-  if (event.participants?.includes(id)) return 'lookout';
+  if (event.participants?.includes(id)) return event.cooperative ? 'partner' : 'lookout';
   return ['operator', 'reader', 'verifier'].find(role => event[role] === id);
 }
 
 // Walk in record order: a finale can switch roles without changing event ID or timestamp.
 function participation(id, events, end, blocked) {
-  const roles = { operator: 0, reader: 0, verifier: 0, lookout: 0, hold: 0 };
+  const roles = { operator: 0, reader: 0, verifier: 0, lookout: 0, hold: 0, partner: 0 };
+  const assisted = new Set();
   const assigned = new Set();
   let night = null, paused = false, connected = false, stage = null;
   let missedAssignments = 0, withoutInput = 0, submissions = 0, holdPresses = 0, medkits = 0;
@@ -37,7 +38,7 @@ function participation(id, events, end, blocked) {
   function finishStage() {
     if (!stage) return;
     if (!stage.reached) missedAssignments++;
-    else if (!stage.input && ['operator', 'lookout', 'hold'].includes(stage.role)) withoutInput++;
+    else if (!stage.input && stage.expectsInput) withoutInput++;
     stage = null;
   }
   for (const e of events) {
@@ -68,7 +69,8 @@ function participation(id, events, end, blocked) {
       if (role) {
         assigned.add(e.eventId);
         roles[role]++;
-        stage = { role, reached: false, input: false };
+        const expectsInput = ['operator', 'lookout', 'hold'].includes(role) || e.controls?.includes(id);
+        stage = { role, reached: false, input: false, expectsInput };
       }
     }
     if (e.type === 'encounter_resolved') finishStage();
@@ -79,6 +81,10 @@ function participation(id, events, end, blocked) {
     if (e.type === 'diversion_claimed') {
       volunteering = true;
       diversionClaims++;
+    }
+    if (e.type === 'panel_assisted' && stage) {
+      stage.input = true;
+      assisted.add(e.eventId);
     }
     if (e.type === 'medkit_used') medkits++;
     if (e.type === 'action_submitted' && e.eventId) {
@@ -91,7 +97,7 @@ function participation(id, events, end, blocked) {
     }
   }
   advance(end);
-  return { encounters: assigned.size, roles, missedAssignments, withoutInput, submissions, holdPresses, medkits,
+  return { encounters: assigned.size, assists: assisted.size, roles, missedAssignments, withoutInput, submissions, holdPresses, medkits,
     diversionClaims, longestInactiveMs, longestInactiveNight };
 }
 
@@ -137,7 +143,7 @@ export class Playtest {
     const encounters = events.filter(e => e.type === 'encounter_started' && e.phase !== 'TRAINING').map(e => {
       const related = events.filter(x => x.eventId === e.eventId);
       const outcome = related.find(x => x.type === 'encounter_resolved');
-      const actions = related.filter(x => x.type === 'action_submitted' || x.type === 'hold_changed' && x.down);
+      const actions = related.filter(x => x.type === 'panel_assisted' || x.type === 'action_submitted' || x.type === 'hold_changed' && x.down);
       const firstSubmission = related.find(x => x.type === 'action_submitted');
       return { ...e, outcome: outcome ? outcome.success ? 'success' : 'failure' : 'pending',
         reason: outcome?.reason ?? null, cause: outcome?.cause ?? null,
@@ -196,7 +202,7 @@ export class Playtest {
       notes: events.filter(e => e.type === 'observer_note'), events,
       definitions: {
         times: 'Event timestamps are Unix milliseconds; durations are real wall-clock milliseconds, not speed-adjusted. Gameplay duration excludes the lobby and ends at final mission resolution.',
-        participation: 'Night roles count assignments, not confirmed communication. Each encounter counts once per assigned player, even when the finale adds a squad hold. Missed means offline throughout a finished assignment; without input means online but no operator submission or hold press where expected. Neither implies fault.',
+        participation: 'Night roles count assignments, not confirmed communication. Each encounter counts once per assigned player, even when the finale adds a squad hold. Missed means offline throughout a finished assignment; without input means online but no submission, support control or hold press where expected. Assists count distinct panels with an antenna, switch or report action. Neither implies fault.',
         social: 'Diversion claims and checkpoint votes are separate from panel assignments and submissions. Votes count only at checkpoint resolution, as a squad total without individual ballots.',
         inactivity: 'Longest inactive stretch is time without a connected assignment, including night edges. The whole squad is active during a checkpoint and the volunteer from claim until diversion resolution. Overlaps count once. Offsets start at nightfall; pauses, training and time between nights are excluded.',
         submissions: 'Encounter submissions count operator submissions and flare actions; holds are separate and medkit treatments are standalone support events. Incorrect authentication and other rejected actions are counted as rejected commands, not incorrect answers.',

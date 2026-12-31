@@ -76,40 +76,80 @@ function commendationText(description, name, t, number) {
   return t(`{name} ${action} {count} ${unit}.`, { name, count: number.format(Number(count)) });
 }
 
+const thresholds = {
+  40: 'Patrols closed in. Bandages now had to come from a teammate.',
+  75: 'The hunt was on. The squad risked losing its way out.',
+  100: 'At full alert, extraction was impossible until alert fell.',
+};
+
 const distinctions = {
+  alarm: ['Patrol report'],
+  rescue: ['A way out', '{name} brought the squad back from full alert.'],
+  rally: ['Regrouping', '{name} rallied the squad and lowered the alert.'],
+  jammer: ['Radio silence', '{name} jammed enemy signals.'],
+  decoy: ['Off the trail', '{name} led the patrol away.'],
+  armed: ['A silent fuse', 'The charges were armed, but the squad ran out of time to fire them.'],
+  attempts: ['Three tries', 'Three wrong answers left the obstacle uncleared.'],
+  timeout: ['Time ran out', 'The squad could not clear the obstacle in time.'],
+  gear: ['Left behind', 'The squad arrived without the equipment it needed.'],
+  route: ['Wrong approach', 'The charge never came up the riverbed.'],
+  setback: ['Setback', 'The obstacle held.'],
+  diversionWound: ['Diversion failed', 'The diversion ended in injury.'],
   hero: ['Diversion hero', '{name} pulled off the diversion.'],
   flare: ['Flare rescue', '{name} fired a flare to get the squad past the obstacle.'],
   medic: ['First aid', '{name} treated {target} in the field.'],
-  recovery: ['Second wind', '{name} tried again and got the answer right.'],
+  recovery: ['Second wind', '{name} tried again and got the answer right.', 'After a false start, {name} found the answer with {team}.'],
   detonation: ['In unison', 'The whole squad held together to fire the charges.'],
   hold: ['Under cover', 'The road team took cover together as the searchlight swept past.'],
-  wire: ['Steady nerves', '{name} cut the right wire.'],
+  wire: ['Steady nerves', '{name} cut the right wire.', 'Working with {team}, {name} cut the right wire.'],
   lookout: ['On watch', '{name} kept watch while the panel was in play.'],
-  panel: ['At the controls', '{name} entered the right answer.'],
+  panel: ['At the controls', '{name} entered the right answer.', '{name} worked with {team} to clear the panel.'],
 };
 
 function FieldStories({ game, story, phone }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const list = new Intl.ListFormat(locale);
+  const percent = new Intl.NumberFormat(locale, { style: 'percent' });
+  const nameOf = id => game.players.find(p => p.id === id)?.name;
   const me = phone ? game.me?.id : null;
-  const personal = item => me && (item.playerId === me || item.targetId === me);
-  const priority = Object.keys(distinctions);
-  const rank = item => (personal(item) ? -priority.length : 0) + (item.lastSecond ? 0 : priority.indexOf(item.kind));
+  const featured = item => me && (item.playerId === me || item.targetId === me || item.medicId === me);
+  const personal = item => featured(item) || (me && item.teammateIds?.includes(me));
+  function rank(item) {
+    if (item.kind === 'rescue' || item.medicId || item.kind === 'armed') return 0;
+    if (item.obstacleId === 'objective' || item.alertAfter === 100 || item.level === 100) return 1;
+    if (item.lastSecond || ['hero', 'recovery', 'flare', 'medic'].includes(item.kind)) return 2;
+    if (item.teammateIds || item.targetId || item.alertAfter != null) return 3;
+    return item.level === 75 ? 4 : 5;
+  }
+  const score = item => rank(item) - (featured(item) ? 10 : personal(item) ? 3 : 0);
   const picks = [];
-  for (const item of [...story].sort((a, b) => rank(a) - rank(b))) {
-    if (picks.some(p => p.playerId === item.playerId || p.kind === item.kind)) continue;
+  for (const item of story.filter(s => Object.hasOwn(distinctions, s.kind)).sort((a, b) => score(a) - score(b))) {
+    if (picks.some(p => p.kind === item.kind || (item.obstacleId && p.obstacleId === item.obstacleId))) continue;
     picks.push(item);
     if (picks.length === (phone ? 2 : 3)) break;
   }
-  const nameOf = id => game.players.find(p => p.id === id)?.name;
+  picks.sort((a, b) => story.indexOf(a) - story.indexOf(b));
   return (
     <div className="field-stories">
       {picks.map(item => {
-        const [title, text] = distinctions[item.kind];
+        const [title, text, joint] = distinctions[item.kind];
+        const team = list.format((item.teammateIds ?? []).map(nameOf).filter(Boolean));
+        const names = { name: nameOf(item.playerId), target: nameOf(item.targetId), medic: nameOf(item.medicId), team };
+        const injury = item.medicId ? '{medic} treated {target} after the injury.' : 'Wounded: {target}.';
         const obstacle = MISSIONS[game.missionIndex].obstacles.find(o => o.id === item.obstacleId);
         return <article key={item.kind}>
           <Label>{personal(item) && '★ '}{obstacle ? t(obstacle.title) : t('FIELD DISPATCH')}</Label>
           <h3>{t(item.lastSecond ? 'At the last second' : title)}</h3>
-          <p>{t(text, { name: nameOf(item.playerId), target: nameOf(item.targetId) })}</p>
+          <p>
+            {t(team && joint ? joint : text ?? thresholds[item.level], names)}
+            {team && !joint && <> {t('On the team: {team}.', names)}</>}
+            {item.targetId && item.kind !== 'medic' && <> {t(injury, names)}</>}
+          </p>
+          {item.alertAfter != null && <small className="story-alert">
+            {t(item.alertBefore == null ? 'Alert: {after}' : 'Alert: {before} → {after}', {
+              before: percent.format(item.alertBefore / 100), after: percent.format(item.alertAfter / 100),
+            })}
+          </small>}
         </article>;
       })}
     </div>

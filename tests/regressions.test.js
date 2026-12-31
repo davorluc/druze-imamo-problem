@@ -21,8 +21,19 @@ test('an unused flare can substitute for absent equipment',()=>{
   assert.equal(game.event.operator,null);
   assert.equal(game.event.reader,null);
   assert.equal(game.snapshot(sniper.id).me.assignment.role,'support');
+  assert.equal(game.snapshot(sniper.id).event.panel,undefined);
   game.act(sniper.id,{kind:'flare',eventId:game.event.id});
   assert.equal(game.event,null);assert.equal(game.alert,0);
+});
+test('a radio assistant cannot use a hold to bypass antenna alignment',()=>{
+  const {game,setNow}=setup();
+  game.createEvent(MISSIONS[0].obstacles.find(o=>o.type==='radio'));
+  const {id, panel}=game.snapshot().event;
+  assert.throws(()=>game.act(panel.roles.antenna,{kind:'hold',eventId:id,down:true}),/Invalid panel action/);
+  setNow(game.now()+3001);
+  assert.equal(game.snapshot().event.panel.ready,false);
+  assert.deepEqual(game.snapshot().event.holds,[]);
+  assert.equal(game.event.attempts,0);
 });
 test('a hold completed after expiry cannot succeed on the next server tick',()=>{
   const {game,setNow}=setup();

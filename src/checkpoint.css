@@ -10,6 +10,7 @@
 .checkpoint h2 { font: 700 30px/1.05 var(--display); margin: 6px 0 10px; }
 .checkpoint-intel { display: block; padding: 10px; background: #b7bd8420; border-left: 3px solid #d4af65; color: #f0e3b5; }
 .checkpoint p { margin: 9px 0; font-size: 14px; line-height: 1.4; }
+.checkpoint p + p { margin-top: -5px; color: #f0e3b5; }
 .checkpoint-option {
   display: flex;
   flex-wrap: wrap;

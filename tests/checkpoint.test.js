@@ -86,6 +86,33 @@ test('final ballot resolves once, keeps mission state intact and localizes publi
   }
 });
 
+test('bluff uses the number of reinforced posts, not total guards, and reveals no live ballots', () => {
+  for (const guards of [[3, 2, 2, 2], [3, 3, 1, 1]]) {
+    const { game, vote } = setup();
+    guards.forEach((n, i) => { game.checkpoint.reports.get(`p${i}`).guards = n; });
+    vote(0, 'bluff');
+    assert.equal(checkpointView(game, game.players[0]).myVote, 'bluff');
+    assert.doesNotMatch(JSON.stringify(checkpointView(game)), /bluff|reinforced/);
+    vote(1, 'detour'); vote(2, 'bluff'); vote(3, 'bluff');
+    const result = game.checkpointResult;
+    assert.equal(result.choice, 'bluff');
+    assert.equal(result.reinforced, guards.filter(n => n === 3).length);
+    assert.equal(result.success, guards[1] === 2);
+    assert.equal(game.alert, result.success ? 10 : 40);
+    for (const locale of ['de', 'es', 'bs']) {
+      const t = makeTranslator(locale, checkpoint);
+      assert.doesNotMatch(t(result.text), /Checkpoint|Bluff worked|Bluff exposed|Reinforced posts|\{/);
+    }
+  }
+});
+
+test('a three-way split without a majority keeps the +5 detour', () => {
+  const { game, vote } = setup(5);
+  ['bluff', 'detour', 'distract', 'bluff', 'distract'].forEach((choice, i) => vote(i, choice));
+  assert.equal(game.checkpointResult.choice, 'detour');
+  assert.equal(game.alert, 25);
+});
+
 test('distraction succeeds exactly up to capacity and reports the actual clamped alert change', () => {
   for (const [excess, before, after] of [[0, 20, 15], [1, 20, 35], [0, 2, 0], [1, 98, 100]]) {
     const { game, vote } = setup();

@@ -4,6 +4,7 @@ import { recentEncounterResult } from './FieldDisplay.jsx';
 import { Die } from './Art.jsx';
 import { useI18n } from './i18n.jsx';
 import './map.css';
+import { Finale } from './Finale.jsx';
 
 const camp = [94, 410];
 const objective = [620, 175];
@@ -173,11 +174,9 @@ function Contact({ event, flare, sheet, markers, uid }) {
   </g>;
 }
 
-function Finale({ ending, uid }) {
-  const { t } = useI18n();
+function Viaduct({ ending, uid, trainX, children }) {
   const broken = ending === 'success';
-  return <div className={`tactical-map survey finale ${ending}`}>
-    <svg key={ending} viewBox="0 0 800 310" role="img" aria-label={t(broken ? 'The iron viaduct collapses into the Sokol River' : 'The supply train crosses the intact viaduct')}>
+  return <>
       <defs>
         <linearGradient id={`${uid}-sky`} x2="0" y2="1"><stop stopColor="#374956"/><stop offset=".72" stopColor="#e1996c"/><stop offset="1" stopColor="#f9ce86"/></linearGradient>
         <pattern id={`${uid}-fir`} width="26" height="60" patternUnits="userSpaceOnUse"><path d="M0 60l13 -55 13 55Z" fill="#16292a"/></pattern>
@@ -200,20 +199,28 @@ function Finale({ ending, uid }) {
           {i===0 && <path d="M150 23h100M150 0l25 23 25 -23 25 23 25 -23"/>}
         </g>
       </g>)}
-      {!broken ? <g transform="translate(0 123)" color="#101e22"><g className="iron-crossing"><Engine /></g></g> :
+      <g className="iron-engine" transform={`translate(${trainX} 123)`} color="#101e22">
+        <g className={ending === 'failure' ? 'iron-crossing' : ''}>
+          <g transform="scale(1.45)"><Engine /></g>
+          {[-18,-35,-58,-85].map((x,i) => <circle key={x} className="iron-steam" cx={x} cy={-42-i*7} r={6+i*3} fill="#ede3c5" style={{animationDelay:`${-i*.36}s`}}/>)}
+        </g>
+      </g>
+      <path d="M0 206L172 310H0ZM800 180L631 310H800Z" fill="#0e2021"/>
+      {children}
+      {broken &&
         <g transform="translate(400 135)">
           <circle className="iron-flash" r="120" fill="#fff3ba"/>
+          {[-74,-50,-31,-14,9,28,45,68].map((angle,i) => <g key={angle} transform={`rotate(${angle})`}>
+            <path className="iron-spark" d="M-3 0L0 -34 4 0Z" fill={i % 2 ? '#ff9247' : '#fff0a6'}/>
+          </g>)}
           {[-63,0,48,-24,73].map((x,i) => <circle key={x} className="iron-smoke" style={{animationDelay:`${.65+i*.16}s`}} cx={x} cy={69-i*10} r={35+i*6} fill={i%2 ? '#283033' : '#5d5349'}/>)}
         </g>}
-      <path d="M0 206L172 310H0ZM800 180L631 310H800Z" fill="#0e2021"/>
-    </svg>
-  </div>;
+  </>;
 }
 
 export function TacticalMap({ game, preview = false, now, ending }) {
   const { t } = useI18n();
   const uid = useId().replace(/:/g,'');
-  if (ending) return <Finale ending={ending} uid={uid} />;
   const night = game?.phase === 'NIGHT_ACTION';
   const mission = game?.mission ?? MISSIONS[game?.missionIndex ?? 0];
   const bridge = mission.id === 'iron_viaduct';
@@ -221,6 +228,9 @@ export function TacticalMap({ game, preview = false, now, ending }) {
   const sheet = sheets[+bridge];
   const clock = game?.paused ? game.serverNow : now ?? game?.serverNow;
   const event = night ? game.event : null;
+  if (ending || (bridge && event?.final)) {
+    return <Finale game={game} now={clock} ending={ending} uid={uid} Scene={Viaduct} />;
+  }
   const flare = night && recentEncounterResult(game, clock)?.reason === 'Emergency flare deployed.';
   const progress = night ? (game.completedSteps + (event ? 1 : 0)) / game.totalSteps : 0;
   const markers = counters(game?.players ?? [], sheet, progress);

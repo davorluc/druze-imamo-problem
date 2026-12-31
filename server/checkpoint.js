@@ -28,7 +28,7 @@ export function checkpointView(game, player) {
 export function voteCheckpoint(game, player, data) {
   const c = game.checkpoint;
   if (!c || data?.checkpointId !== c.id || game.now() >= c.deadline) throw new Error('Checkpoint vote closed.');
-  if (!c.reports.has(player?.id) || !['detour', 'distract'].includes(data.choice)) throw new Error('Invalid checkpoint vote.');
+  if (!c.reports.has(player?.id) || !['detour', 'distract', 'bluff'].includes(data.choice)) throw new Error('Invalid checkpoint vote.');
   if (c.votes.has(player.id)) throw new Error('Your vote is already locked.');
   c.votes.set(player.id, data.choice);
   if (c.votes.size === c.reports.size) resolveCheckpoint(game);
@@ -40,17 +40,27 @@ export function tickCheckpoint(game) {
 
 function resolveCheckpoint(game) {
   const c = game.checkpoint;
-  const distract = [...c.votes.values()].filter(choice => choice === 'distract').length;
-  const choice = distract > c.votes.size / 2 ? 'distract' : 'detour';
-  const guards = [...c.reports.values()].reduce((sum, report) => sum + report.guards, 0);
-  const success = choice === 'detour' || guards <= c.capacity;
-  const cost = choice === 'detour' ? 5 : success ? -5 : 15;
+  const votes = [...c.votes.values()];
+  const choice = ['distract', 'bluff'].find(option => votes.filter(v => v === option).length > votes.length / 2) ?? 'detour';
+  const reports = [...c.reports.values()];
+  const guards = reports.reduce((sum, report) => sum + report.guards, 0);
+  const reinforced = reports.filter(report => report.guards === 3).length;
+  const { success, cost, outcome } = {
+    detour: { success: true, cost: 5, outcome: 'Detour taken' },
+    distract: guards <= c.capacity
+      ? { success: true, cost: -5, outcome: 'Guards distracted' }
+      : { success: false, cost: 15, outcome: 'Distraction failed' },
+    bluff: reinforced <= 1
+      ? { success: true, cost: -10, outcome: 'Bluff worked' }
+      : { success: false, cost: 20, outcome: 'Bluff exposed' },
+  }[choice];
   const before = game.alert;
   game.alert = Math.max(0, Math.min(100, before + cost));
   const delta = game.alert - before;
-  const outcome = choice === 'detour' ? 'Detour taken' : success ? 'Guards distracted' : 'Distraction failed';
-  const text = `Checkpoint: ${outcome} · ${guards}/${c.capacity} · Alert ${delta > 0 ? '+' : ''}${delta}`;
-  game.checkpointResult = { choice, success, guards, capacity: c.capacity, delta, text };
+  const change = `${delta > 0 ? '+' : ''}${delta}`;
+  const evidence = choice === 'bluff' ? `Reinforced posts ${reinforced}/1` : `${guards}/${c.capacity}`;
+  const text = `Checkpoint: ${outcome} · ${evidence} · Alert ${change}`;
+  game.checkpointResult = { choice, success, guards, reinforced, capacity: c.capacity, delta, text };
   game.checkpoint = null;
   game.addLog(text);
   game.record('checkpoint_resolved', { checkpointId: c.id, choice, success, voted: c.votes.size, alertBefore: before, alertAfter: game.alert });

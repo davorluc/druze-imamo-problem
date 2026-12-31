@@ -1,4 +1,5 @@
 import React from 'react';
+import { Portrait } from './Art.jsx';
 import { GEAR, MISSIONS } from '../shared/content.js';
 import { useI18n } from './i18n.jsx';
 
@@ -21,7 +22,7 @@ function Clock({ deadline, now, compact = false }) {
 }
 
 function lookoutFor(game) {
-  if (!game.event || game.event.type === 'hold') return null;
+  if (!game.event || game.event.panel || game.event.type === 'hold') return null;
   return game.players.find((p) => p.id === game.event.participants[0]);
 }
 
@@ -32,10 +33,12 @@ function recentEncounterResult(game, now) {
 
 function EncounterResult({ result, players = [] }) {
   const { t } = useI18n();
+  const actor = players.find(p => p.id === result.actorId);
   const victim = players.find(p => p.id === result.woundedPlayerId);
   return (
     <div className={`encounter-result ${result.success ? 'cleared' : 'failed'}`} role="status">
       <Label>{t(result.success ? '✓ Cleared' : '× Failed')}</Label>
+      {actor && <div className="result-actor"><Portrait index={actor.portrait} /><strong>{actor.name}</strong></div>}
       <h2>{t(result.title)}</h2>
       {result.reason && <p>{t(result.reason)}</p>}
       {!result.success && <p className="casualty">{victim

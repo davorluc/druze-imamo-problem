@@ -12,6 +12,12 @@
   overflow-wrap: anywhere;
 }
 .dispatch .field-stories .eyebrow { font-size: 10px; letter-spacing: .07em; }
+.dispatch .story-alert {
+  display: block;
+  margin-top: 4px;
+  color: var(--print-red);
+  font: bold 13px/1.3 var(--mono);
+}
 .dispatch .field-stories h3 { font: bold 19px/1.1 Georgia, serif; margin: 3px 0; }
 .dispatch .field-stories p { max-width: 55ch; margin: 0; font: 16px/1.3 Georgia, serif; }
 .dispatch .hero-bonus { display: block; margin: 4px 6px 0; font: 600 12px/1.3 var(--mono); color: var(--print-red); overflow-wrap: anywhere; }

@@ -15,8 +15,7 @@ export function tvCue(previous, next) {
   return next.event && next.event.id !== previous.event?.id ? 'radio' : null;
 }
 
-// Short sound effects, not a score: band-limited static, mechanical clicks,
-// and a soft low impact. No samples, loops or ticking under spoken clues.
+// Keep transition cues separate from the ongoing score and field sounds.
 const durations = { radio: 0.24, clear: 0.16, fail: 0.28, finale: 0.88, finaleFailed: 0.56 };
 
 function makeBuffer(context, cue) {
@@ -51,9 +50,151 @@ function makeBuffer(context, cue) {
   return buffer;
 }
 
+const mixKey = 'druze-tv-mix';
+const defaults = { music: 55, effects: 100 };
+const percent = (value, fallback) => Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : fallback;
+const listeners = new Set();
+let mix;
+
+export function getMix() {
+  if (!mix) {
+    let saved;
+    try { saved = JSON.parse(window.localStorage.getItem(mixKey)); } catch { /* storage unavailable */ }
+    mix = {
+      music: percent(saved?.music, defaults.music),
+      effects: percent(saved?.effects, defaults.effects),
+    };
+  }
+  return mix;
+}
+
+export function subscribeMix(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function setVolume(channel, value) {
+  if (!Object.hasOwn(defaults, channel) || !Number.isFinite(value)) return;
+  mix = { ...getMix(), [channel]: percent(value) };
+  try { window.localStorage.setItem(mixKey, JSON.stringify(mix)); } catch { /* keep the session mix */ }
+  for (const listener of listeners) listener();
+}
+
+// One transport for both layers. Read the latest snapshot on each beat rather
+// than restarting a phrase on every network update. Never catch up late beats.
+function createScore(context, music, effects) {
+  const voices = new Set();
+  let state, timer, wind;
+  let beat = 0;
+  let nextTime = 0;
+
+  function voice(bus, wave, hz, at, length, peak, attack, endHz = hz) {
+    const osc = context.createOscillator();
+    const envelope = context.createGain();
+    if (typeof wave === 'string') osc.type = wave;
+    else osc.setPeriodicWave(wave);
+    osc.frequency.setValueAtTime(hz, at);
+    osc.frequency.linearRampToValueAtTime(endHz, at + length);
+    envelope.gain.setValueAtTime(0, at);
+    envelope.gain.linearRampToValueAtTime(peak, at + attack);
+    envelope.gain.linearRampToValueAtTime(0, at + length);
+    osc.connect(envelope);
+    envelope.connect(bus);
+    voices.add(osc);
+    osc.onended = () => {
+      voices.delete(osc);
+      osc.disconnect();
+      envelope.disconnect();
+    };
+    osc.start(at);
+    osc.stop(at + length);
+  }
+
+  function schedule() {
+    const now = context.currentTime;
+    const at = Math.max(nextTime, now + 0.015);
+    const night = state.phase === 'NIGHT_ACTION';
+    const second = state.missionIndex === 1;
+    const settled = state.phase === 'DEBRIEF';
+    const victory = settled && state.results?.[state.missionIndex]?.success;
+    const pressure = night ? (state.alert >= 70 || state.event?.final ? 2 : 1) : 0;
+    const bpm = settled ? 54 : night ? 62 + pressure * 18 : state.phase === 'DAY_PLANNING' ? 72 : 60;
+    const pulse = 60 / bpm;
+    const step = beat % 4;
+    const bar = Math.floor(beat / 4);
+    const space = state.event || state.checkpoint ? 0.32 : 1;
+    const root = second ? 110 : 130.81;
+    const pitch = semitones => root * 2 ** (semitones / 12);
+    const bass = (victory ? [0, 4, 7, 0] : second ? [0, -5, -2, -7] : [0, -2, -5, -2])[bar % 4];
+
+    // Bowed pedal, staggered open fifths, and a changing upper answer.
+    if (!step) {
+      voice(music, 'sine', pitch(bass), at, 4.3 * pulse, 0.078 * space, pulse * 0.6);
+      voice(music, 'triangle', pitch(bass + 7), at + pulse * 0.25, 3.7 * pulse, 0.036 * space, pulse);
+    }
+    if (step === 2 || (step === 3 && bar % 2 && !settled)) {
+      const degrees = victory ? [4, 7, 9, 12] : [0, 3, 5, 7, 10];
+      const index = (bar * 3 + step + (state.completedSteps || 0)) % degrees.length;
+      voice(music, 'sine', pitch(12 + degrees[index]), at, pulse * 1.7, 0.032 * space, 0.07);
+    }
+    if (night && (pressure === 2 || step % 2 === 0)) {
+      voice(music, 'triangle', pitch(-5), at, pulse * 0.56, 0.049 * space, 0.025);
+    }
+
+    if (night && !step) {
+      // A slow pitch sweep through random partials makes a gust without samples.
+      if (!wind) {
+        const spectrum = Float32Array.from({ length: 256 }, () => Math.random() * 2 - 1);
+        wind = context.createPeriodicWave(new Float32Array(256), spectrum);
+      }
+      voice(effects, wind, 2, at, pulse * 4.2, 0.035 * space, pulse * 1.6, 3 + Math.random());
+      if (second) {
+        // Distant rail vibration, with a beating pair of low frequencies.
+        for (const hz of [64, 66]) voice(effects, 'sine', hz, at, pulse * 3, 0.013 * space, pulse, hz - 5);
+      } else if (bar % 2 === 0) {
+        for (const offset of [0, 0.16]) voice(effects, 'sine', 2250, at + offset, 0.12, 0.006 * space, 0.03, 2550);
+      }
+    }
+    beat++;
+    nextTime = at + pulse;
+    timer = setTimeout(schedule, (nextTime - now - 0.09) * 1000);
+  }
+
+  function stop() {
+    clearTimeout(timer);
+    timer = undefined;
+    for (const voice of voices) voice.stop();
+    voices.clear();
+    beat = nextTime = 0;
+  }
+
+  return {
+    stop,
+    update(next) {
+      if (next.phase === 'TRAINING') return stop();
+      if (state?.code !== next.code || state?.phase !== next.phase || state?.missionIndex !== next.missionIndex) stop();
+      state = next;
+      if (timer === undefined) schedule();
+    },
+  };
+}
+
 export function createTvAudio() {
   let context;
   let enabled = false;
+  let music, effects, score, unsubscribe;
+
+  function applyMix() {
+    const levels = getMix();
+    music.gain.value = levels.music / 100;
+    effects.gain.value = levels.effects / 100;
+  }
+
+  function updateScore() {
+    if (!enabled || context.state !== 'running' || !previous) return;
+    if (previous.paused || previous.event?.stage === 'detonation') score.stop();
+    else score.update(previous);
+  }
   let previous = null;
   let source;
   let revision = 0;
@@ -70,6 +211,8 @@ export function createTvAudio() {
     revision++;
     enabled = false;
     if (context) context.onstatechange = null;
+    unsubscribe?.();
+    score?.stop();
     silence();
   }
 
@@ -79,6 +222,11 @@ export function createTvAudio() {
     try {
       if (!context || context.state === 'closed') {
         context = new Context();
+        music = context.createGain();
+        effects = context.createGain();
+        music.connect(context.destination);
+        effects.connect(context.destination);
+        score = createScore(context, music, effects);
         buffers.clear();
       }
       const attempt = ++revision;
@@ -90,15 +238,24 @@ export function createTvAudio() {
       let wasRunning = context.state === 'running';
       const resume = context.resume();
       context.onstatechange = () => {
-        if (context.state === 'running') wasRunning = true;
+        if (context.state === 'running') {
+          wasRunning = true;
+          updateScore();
+        }
         // Some browsers interrupt an active context when the TV tab is hidden.
         // Let the next explicitly enabled cue play, rather than replaying old ones.
         else if (wasRunning || context.state === 'closed') unavailable();
       };
-      resume.catch(unavailable);
+      resume.then(() => {
+        if (attempt === revision) updateScore();
+      }).catch(unavailable);
       enabled = true;
+      applyMix();
+      unsubscribe = subscribeMix(applyMix);
+      updateScore();
       return true;
     } catch {
+      mute();
       return false;
     }
   }
@@ -108,6 +265,7 @@ export function createTvAudio() {
     accept(next) {
       const cue = tvCue(previous, next);
       previous = next;
+      updateScore();
       if (next.paused || next.event?.stage === 'detonation') silence();
       if (!cue || !enabled || context?.state !== 'running') return;
       silence();
@@ -115,7 +273,7 @@ export function createTvAudio() {
       const playing = context.createBufferSource();
       source = playing;
       playing.buffer = buffers.get(cue);
-      playing.connect(context.destination);
+      playing.connect(effects);
       playing.onended = () => {
         if (source !== playing) return;
         playing.disconnect();
@@ -125,13 +283,14 @@ export function createTvAudio() {
     },
     reset() {
       previous = null;
+      score?.stop();
       silence();
     },
     dispose() {
       mute();
       previous = null;
       context?.close().catch(() => {});
-      context = undefined;
+      context = music = effects = score = undefined;
       buffers.clear();
     },
   };

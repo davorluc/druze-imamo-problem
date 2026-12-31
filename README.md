@@ -73,35 +73,38 @@ Each mission follows the server-owned state machine:
 When everyone locks, the TV starts a **10-second final review**. Unlocking releases the item, cancels the review and restores the planning deadline with at least 15 seconds left. If planning times out instead, the server drafts missing roles, prioritizing a charge on the riverbed. It never overrides a locked decision. **The charge carrier must use the riverbed in both missions.** Route choices have trade-offs:
 
 - **Main road:** +4 seconds on the carrier’s equipment panel, but everyone on the road must take cover together during the searchlights.
-- **Forest ridge:** avoids both route hazards, without extra time.
+- **Forest ridge:** avoids both route hazards and conceals the first incorrect answer on your gear panel. You lose an attempt but avoid the +5 alert.
 - **Riverbed:** send another player with the charge for +5 seconds on the final wiring panel. If the sniper encounter fails, that escort costs an extra 5 alert.
 
 At the Viaduct, wiring the charge starts a separate **14-second window** for the entire squad to hold together for three seconds. Dawn extends if necessary. Both stages count as a single objective. At the end, download your report before choosing **Play again with this squad**. This keeps the room, names, controllers and timer mode, resets readiness and starts a new log.
 
-The GDD’s explicit phase timers give roughly **13 minutes** with full planning clocks, rather than the separate 25–35 minute session estimate. This implementation prioritizes those explicit timers; the final newspaper stays open indefinitely. Tune `shared/content.js` if a longer session is desired.
+Each briefing announces a random field condition. Compare private route bonuses on the phones: two different approaches per mobile tool grant +8 or +2 seconds, on top of the ordinary route effects. The garrison outcome carries over: victory reduces encounter failure penalties by 5; defeat starts the viaduct at 25 alert. The final newspaper stays open indefinitely.
 
 ### Talk, don’t screen-share
 
-- **Manual & machine:** One player gets a randomized wiring instruction. Another selects a wire and disables an alarm or arms a charge.
-- **Blind calibration:** A radio operator tunes a frequency, or a marksman sets windage/elevation. A different phone has the target values.
+- **Wiring:** combine symbol and color reports, decoding any keys. The switch operator must keep the power isolated while the cutter confirms one of nine wires.
+- **Radio:** exchange a callsign and response, tune the frequency and align the antenna. The optional practice teaches basic radio communication, not the full authentication puzzle.
+- **Sniper:** spotters describe separate landmarks and confirm their reports. Drag the scope to the matching post and fire.
 - **Synchronized hold:** Everyone on the threatened route holds cover simultaneously for three seconds. Releasing or losing the phone connection resets that player’s hold.
-- **Quick-time transmission:** One phone receives an approach direction. Read it aloud before the event expires; another player relays it on their signal panel.
+- **Intercept:** read each private bearing aloud in signal order and confirm. The operator assembles and submits the sequence.
 
 The server favors connected players with fewer prior assignments for secondary roles. Equipment still determines who operates the relevant tool. During a searchlight sweep, only the main road team holds; the TV displays individual status.
 
-At **5–6 players**, technical encounters add a second reader’s authentication code and a separate lookout who must secure cover before the operator submits. Intel scales to **3 clues each for 4 players**, **2 each for 5** (priorities 1–10), and **2 each for 6** (all 12).
+At **5–6 players**, additional teammates handle keys, callsigns, bearings or visual clues. Intel scales to **3 clues each for 4 players**, **2 each for 5** (priorities 1–10), and **2 each for 6** (all 12).
 
 ### Gear and consequences
 
 Gear is unique within a mission. Four core technical tools are the charge, radio, rifle, and cutters. A four-person squad can substitute a **single-use flare** for one technical tool, then deploy it during that missing-tool encounter. Flares cannot bypass the final objective. The **medkit** is available with 5–6 players and heals one wound per mission.
 
-Each night opens after 10 seconds. Most panels allow 14 seconds. The next encounter comes 6 seconds after a clear in the garrison, 4 at the viaduct, 7 after a failure or 2.5 after avoiding a route. The night ends shortly after the final objective instead of waiting out the original schedule.
+Pick a unique specialty in the lobby or let the game assign one. It persists across both missions and refreshes once per mission. Wounds disable most specialties, not regular puzzle actions. Each player has a bandage; from 40 alert it must be used on someone else. At 75 alert the squad can rally once for −10, and at 100 it can rescue once for −25. Look below the puzzle on your phone for support controls.
+
+Each night opens after 10 seconds. Base windows are 40 seconds for technical panels, 50 seconds for final viaduct wiring and 14 seconds for cover. The next encounter comes 6 seconds after a clear in the garrison, 4 at the viaduct, 7 after a failure or 2.5 after avoiding a route. The night ends shortly after the final objective instead of waiting out the original schedule.
 
 **Viaduct surprises:**
 
-- While the sniper team works, one unassigned player can volunteer to repeat six signals within 18 seconds. Success removes up to 10 alert and earns 100 points; a mistake, disconnect or timeout wounds the volunteer. Nobody volunteering costs nothing. The next panel waits for both tasks.
-- After the second encounter, compare private guard reports and vote on your phones within 24 seconds. A detour adds 5 alert. Distracting the guards removes up to 5 if their number is within capacity, otherwise it adds 15. Only cast ballots count; ties or silence mean a detour. Reports and individual votes aren’t shared with the TV.
-- At Railway Papers, describe the seal without showing your phone. The operator has four similar impressions and 22 seconds to identify the match.
+- While the sniper team works, one unassigned player has 18 seconds to volunteer, then a fresh 18 seconds to repeat six signals. Success removes up to 10 alert and earns 100 points; a mistake, disconnect or timeout wounds the volunteer. Nobody volunteering costs nothing. The next panel waits for both tasks.
+- After the second encounter, compare private guard reports and vote on your phones within 24 seconds. A detour adds 5 alert. Distracting the guards removes up to 5 if their number is within capacity, otherwise it adds 15. Bluffing removes up to 10 if at most one post has three guards, otherwise it adds 20. Only cast ballots count; no majority means a detour. Reports and individual votes aren’t shared with the TV.
+- At Railway Papers, describe the seal without showing your phone. Each witness confirms a separate stamp feature. The operator chooses the impression that matches all reports.
 
 Road searchlights and river sentries are skipped if their route is empty. Missing equipment normally fails its encounter immediately; an unused flare leaves a bypass window open instead. Incorrect submissions add 5 alert; three incorrect submissions fail the encounter. Timeouts/failures add alert and wound a comrade. Wounded comrades **remain playable** so a failed early challenge cannot deadlock the squad.
 
@@ -119,9 +122,9 @@ Keep the controller **foregrounded**. Wake-lock does not prevent manual locking,
 
 ### Quick drill
 
-Select **Quick drill** before creating a room for **5× faster timers**, including 0.6-second holds and 2.8-second encounter windows. This is intentionally brisk: use it for smoke tests, not a first playthrough.
+Select **Quick drill** before creating a room for **5× faster timers**, including 0.6-second holds and 8-second standard puzzle windows. This is intentionally brisk: use it for smoke tests, not a first playthrough.
 
-Creating a room enables sound on the TV where supported. Brief cues announce new obstacles, clears, and failures; the final hold stays quiet until it resolves. Phones don’t play these cues. Use the sound button to mute or re-enable them after refreshing. Browsers require a user gesture before playing audio.
+Creating a room enables sound on the TV where supported. Original synthesized music and ambient sound follow the action. The TV mixer remembers independent music and effects levels. Brief cues announce new obstacles, clears, and failures; the final hold stays quiet until it resolves. Phones don’t play these cues. Use the sound button to mute or re-enable them after refreshing. Browsers require a user gesture before playing audio.
 
 ## Playtest logs and metrics
 
@@ -163,7 +166,7 @@ The default `playtests/` directory is ignored by Git. **Files survive server res
 
 - Durations and response times use **real wall-clock milliseconds**. Drill speed is recorded separately, so do not compare drill reaction times directly with normal-timer runs.
 - Gameplay duration excludes the lobby and stops at final mission resolution. Phase timing records actual durations, including early planning completion; final debrief dwell time is excluded after completion.
-- The participation table counts assignments by role, not speech. Diversion claims and total checkpoint turnout are recorded separately. Checkpoint discussion counts as active time for all connected players, even if they abstain. Longest inactive stretches measure night time without a connected assignment, excluding practice, pauses, resume countdowns and time between missions. The loadout table shows final locks; raw events also retain unlocks and revisions.
+- The participation table counts assignments by role, not speech. Assists count distinct panels on which the player operated a switch, aligned an antenna or confirmed a report. Diversion claims and total checkpoint turnout are recorded separately. Checkpoint discussion counts as active time for all connected players, even if they abstain. Longest inactive stretches measure night time without a connected assignment, excluding practice, pauses, resume countdowns and time between missions. The loadout table shows final locks; raw events also retain unlocks and revisions.
 - First action is the first observed submission or hold press, not the time someone first read or understood the prompt. First submission excludes holds. Medkit treatments are standalone support events.
 - Wrong answers count failed answer checks. An incorrect verifier PIN, acting before the lookout is ready, a stale encounter action, or another invalid command is a **rejected command**, not a wrong answer. A wrong answer can also generate a rejection response, so these counts are not mutually exclusive. Rate-limit rejections are not instrumented.
 - Encounter failures distinguish **timeout**, **missing gear**, **wrong route**, **three incorrect attempts**, and phase-end expiry; successful flare bypasses are labeled separately. Empty-route obstacles are logged as avoided, not failed.
@@ -202,6 +205,6 @@ The TV receives public squad state, never private clue cards or challenge answer
 - In-memory rooms only; restarting the server clears every operation. Rooms expire after two hours without player/host commands.
 - Basic same-tab refresh/network rejoin uses a session-storage token. This is **not** durable save/recovery, cross-device takeover, or a promise of seamless mobile background operation. Keep controllers open and foregrounded.
 - Disconnected players keep their slots; the host can remove them in the lobby. After launch, the roster is locked and timers continue unless the host selects **Pause operation**. Pause promptly for a lost phone, especially a gear carrier or required holder. Reconnect in the original tab and resume with a three-second countdown. Unfinished holds must be pressed again. Pause does not transfer gear or replace a player.
-- No accounts, matchmaking, persistent progression, procedural missions, voice chat, soundtrack, or voice acting.
+- No accounts, matchmaking, persistent progression, procedural missions, voice chat, or voice acting.
 - The map is a stylized tactical visualization, not a physics/navigation simulation. This is a cooperative party game, not a security boundary against teammates inspecting their own browser.
 - Browser automation covers Chromium. Physical iOS/Android devices and your local Wi-Fi still need a real squad playtest for balance, readability across a room, and mobile background/sleep behavior.

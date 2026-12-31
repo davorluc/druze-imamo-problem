@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Game } from '../server/engine.js';
+import { alignRadio } from './solve.js';
 import { Playtest, PlaytestStore } from '../server/playtest.js';
 import { MISSIONS } from '../shared/content.js';
 import { formatPlaytestReport } from '../shared/playtest-report.js';
@@ -25,9 +26,11 @@ test('playtest metrics capture exact timing, attempts, outcomes, connections and
   const spec = MISSIONS[0].obstacles.find(o => o.type === 'radio');
   game.createEvent(spec); const e = game.event;
   move(500);
-  assert.throws(() => game.act(e.operator, { eventId: e.id, value: -1 }), /Incorrect/);
+  const answer = alignRadio(game);
+  const response = game.snapshot(e.operator).event.panel.responses.find(r => r !== answer.response);
+  assert.throws(() => game.act(e.operator, { ...answer, response }), /Incorrect/);
   move(1000);
-  game.act(e.operator, { eventId: e.id, value: e.target });
+  game.act(e.operator, answer);
   game.disconnect(game.players[0].id); move(2000); game.join(null, game.players[0].token);
   const report = game.playtest.report();
   assert.equal(report.summary.successes, 1);
@@ -54,7 +57,7 @@ test('playtest metrics capture exact timing, attempts, outcomes, connections and
   function checkKeys(object) {
     if (!object || typeof object !== 'object') return;
     for (const [key, value] of Object.entries(object)) {
-      assert.ok(!['token', 'hostToken', 'clues', 'pin', 'target', 'value', 'warning'].includes(key), key);
+      assert.ok(!['token', 'hostToken', 'clues', 'pin', 'target', 'value', 'warning', 'clue', 'frequency', 'response', 'bearing'].includes(key), key);
       checkKeys(value);
     }
   }
@@ -66,7 +69,10 @@ test('playtest metrics capture exact timing, attempts, outcomes, connections and
 test('timeouts, missing gear, route avoidance, auto-drafting and holds are distinct evidence', () => {
   const { game, move } = fixture();
   const radio = MISSIONS[0].obstacles.find(o => o.type === 'radio');
-  game.createEvent(radio); move(14001);
+  game.createEvent(radio);
+  move(game.event.deadline - game.now() - 1);
+  assert.equal(game.event.spec.id, radio.id);
+  move(1);
   assert.equal(game.playtest.report().encounters[0].cause, 'timeout');
   game.createEvent({ ...radio, id: 'absent', gear: 'medkit' });
   assert.equal(game.playtest.report().encounters[1].cause, 'missing_gear');

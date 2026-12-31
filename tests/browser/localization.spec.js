@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import controller from '../../src/locales/controller.js';
 import reports from '../../src/locales/reports.js';
+import { solveRadio } from './panels.js';
 
 test.use({ locale: 'es-MX' });
 
@@ -10,6 +11,7 @@ test('TV and phones can change language independently without leaving a room', a
   await expect(host.getByRole('button', { name: 'Crear una operación' })).toBeVisible();
   await host.locator('.language-picker').selectOption('de');
   await expect(host).toHaveTitle(/Widerstandsoperationen/);
+  await host.getByLabel('Schnelltest').check();
   await host.getByRole('button', { name: 'Einsatz starten' }).click();
   await expect(host.locator('.room-code')).toHaveText(/^[A-Z]{4}$/);
   const code = await host.locator('.room-code').innerText();
@@ -70,4 +72,19 @@ test('TV and phones can change language independently without leaving a room', a
   }, Math.round(Number(frequency.replace(',', '.')) * 10));
   await operator.getByRole('button', { name: controller[operatorLocale]['Transmit identification'] }).click();
   await expect(host.locator('.overview-actions')).toContainText(reports.de['Radio contact established. The next one counts.']);
+
+  await host.getByRole('button', { name: reports.de['Start mission briefing'] }).click();
+  for (const [i, teammate] of phones.entries()) {
+    await expect(teammate.locator('html')).toHaveAttribute('lang', i === 0 ? 'es' : 'bs');
+    await teammate.locator('.route-options button').nth(i === 0 ? 2 : 1).click();
+    await teammate.locator('.gear-options button').nth(i).click();
+    await teammate.locator('.phone-confirm .sticky-action').click();
+  }
+  await expect(host.locator('.live-event')).toContainText('FUNKMELDUNG DER PATROUILLE');
+  await expect(host.locator('.sp-scope')).toContainText('Antenne ausrichten');
+  await expect(phone.locator('.sp-status')).toContainText('Orienta la antena');
+  await expect(phones[1].locator('[data-panel-confirm]')).toHaveText('Potvrdi prijenos');
+  await solveRadio(phones);
+  await expect(host.locator('.field-log')).toContainText('ERFOLG · FUNKMELDUNG DER PATROUILLE');
+  await expect(host.locator('.alert-heading strong')).toHaveText('0%');
 });

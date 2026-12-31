@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { solveRadio, solveWire } from './panels.js';
 
-test('six phones cooperate on a calibration with a second reader and lookout',async({browser,page:host},info)=>{
+test('six phones relay radio and wire clues and see an unanswered intercept expire',async({browser,page:host})=>{
   const contexts=[];const phones=[];const errors=[];
   await host.setViewportSize({width:1366,height:768});
   await host.goto('/tv');await host.getByLabel('Quick drill').check();
@@ -22,37 +23,15 @@ test('six phones cooperate on a calibration with a second reader and lookout',as
     await phones[i].getByRole('button',{name:'Lock route & gear'}).click();
   }
   await expect(host.locator('.live-event')).toContainText('PATROL CHECK-IN');
-  const assignments=await Promise.all(phones.map(p=>p.locator('.assignment-instruction p').innerText()));
-  const reader=assignments.findIndex(t=>t.includes('MHz'));
-  const verifier=assignments.findIndex(t=>t.includes('authentication code'));
-  const lookout=assignments.findIndex(t=>t.includes('lookout'));
-  const operator=assignments.findIndex(t=>t.includes('panel is live')||t.includes('radio is live'));
-  expect(new Set([reader,verifier,lookout,operator]).size).toBe(4);
-  expect(Math.min(reader,verifier,lookout,operator)).toBeGreaterThanOrEqual(0);
-  const frequency=Number(assignments[reader].match(/([\d.]+) MHz/)[1]);
-  const pin=assignments[verifier].match(/code: (\d+)/)[1];
-  const op=phones[operator];
-  const transmit=op.getByRole('button',{name:'Transmit identification'});
-  const lookoutName=`Comrade ${lookout+1}`;
-  await expect(host.locator('.event-assignments')).toContainText(`LOOKOUT${lookoutName}`);
-  await expect(op.locator('.phone-event h1')).toBeInViewport({ratio:1});
-  await expect(transmit).toBeInViewport({ratio:1});
-  await expect(transmit).toBeDisabled();
-  await expect(op.locator('.cover-status')).toContainText(`Waiting for ${lookoutName}`);
-  // The lookout and operator work concurrently in the 2.8s quick-drill window.
-  const hold=phones[lookout].locator('.hold-button');
-  await expect(hold).toBeInViewport({ratio:1});
-  const box=await hold.boundingBox();await phones[lookout].mouse.move(box.x+box.width/2,box.y+box.height/2);await phones[lookout].mouse.down();
-  await op.locator('#pin').fill(pin);
-  await op.locator('#frequency').evaluate((input,value)=>{
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,String(value));
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-  },Math.round(frequency*10));
-  await expect(hold).toContainText('COVER SECURED');
-  await phones[lookout].mouse.up();
-  await expect(op.locator('.cover-status')).toContainText('Cover secured');
-  await expect(transmit).toBeEnabled();
-  await transmit.click();
+  await expect(host.locator('.sp-roster strong')).toHaveCount(6);
+  await expect(host.locator('.sp-roster')).toContainText('Bearing scout');
+  await expect(host.locator('.sp-roster')).toContainText('Callsign relay');
+  await expect(phones[1].locator('[data-panel-role="operator"] h1')).toBeInViewport({ratio:1});
+  await Promise.all(phones.map(async phone=>{
+    await expect(phone.locator('[data-panel-role]')).toBeVisible();
+    expect(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  }));
+  const op=await solveRadio(phones);
   await expect(host.locator('.live-event')).toBeHidden();
   for(const screen of [host,op]) {
     const result=screen.locator('.encounter-result.cleared');
@@ -61,18 +40,23 @@ test('six phones cooperate on a calibration with a second reader and lookout',as
   }
   await expect(host.locator('.field-log')).toContainText('SUCCESS · PATROL CHECK-IN');
   await expect(host.locator('.alert-heading strong')).toHaveText('0%');
-  for(const p of phones) { await expect(p.getByRole('alert')).toHaveCount(0);expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy(); }
-  expect(errors).toEqual([]);
+  for(const p of phones) await expect(p.getByRole('alert')).toHaveCount(0);
   await expect(host.locator('.field-strip .squad-status')).toBeInViewport({ratio:1});
-  // The next obstacle now replaces the result directly in quick drill.
   await expect(host.locator('.live-event')).toContainText('COURTYARD ALARM');
   await expect(host.locator('.field-strip .squad-status')).toBeInViewport({ratio:1});
-  // Keep the short failure feedback window free of screenshot overhead.
+  await expect(host.locator('.sp-roster')).toContainText('Symbol key');
+  await expect(host.locator('.sp-roster')).toContainText('Color key');
+  await solveWire(phones);
+  await expect(host.locator('.field-log')).toContainText('SUCCESS · COURTYARD ALARM');
+  await expect(host.locator('.live-event')).toContainText('INTERCEPTED ORDERS');
+  await expect(host.locator('.puzzle-progress span')).toHaveCount(6);
+  // Let the 40-second window expire (8 seconds in quick drill, plus field conditions).
   for(const screen of [host,op]) {
     const result=screen.locator('.encounter-result.failed');
-    await expect(result).toContainText('COURTYARD ALARM');
+    await expect(result).toContainText('INTERCEPTED ORDERS',{timeout:15000});
     await expect(result).toContainText('Time ran out.');
     await expect(result).toBeInViewport({ratio:1});
   }
+  expect(errors).toEqual([]);
   for(const c of contexts)await c.close();
 });

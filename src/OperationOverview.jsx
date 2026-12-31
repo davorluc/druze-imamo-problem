@@ -47,7 +47,7 @@ export function OperationOverview({ ready, connected, onBack, onStart, game, onT
       </li>)}
     </ol>
     <div className="overview-example">
-      <div><div className="eyebrow">{t('EXAMPLE / RADIO CHECK')}</div><p>{t(extra ? 'Four phones work together.' : 'One phone has the answer. Another has the controls.')}</p></div>
+      <div><div className="eyebrow">{t('Practice / Radio basics')}</div><p>{t('In the field, combine everyone’s clues. Check your phone for a switch, antenna or report button.')}</p></div>
       <div className="overview-exchange">
         <div><span className="eyebrow">{t('Reader says')}</span><strong>{t('“Tune to {frequency} MHz.”', { frequency })}</strong></div>
         {extra && <>

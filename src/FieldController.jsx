@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { GearArt } from './Art.jsx';
 import { Checkpoint, CheckpointResult } from './Checkpoint.jsx';
 import { Diversion, DiversionStatus } from './Diversion.jsx';
-import { DocumentReader, StampChoices } from './Documents.jsx';
+import { PuzzlePhone } from './FieldPuzzles.jsx';
+import { PanelPhone } from './Panels.jsx';
+import { FieldSkills } from './Specialties.jsx';
 import { Label, Clock, EncounterResult, lookoutFor, recentEncounterResult, routeName, gearName } from './FieldDisplay.jsx';
 import { useI18n } from './i18n.jsx';
 import './field.css';
@@ -32,7 +34,8 @@ export function NightController({ game, request, now }) {
       {game.completedSteps <= 1 && game.diversionResult?.playerId === me.id && <DiversionStatus game={game} now={now} />}
       <div className="phone-section-heading"><Label>{t('NIGHT / {route}', { route: routeName(me.route, t) })}</Label><Label>{game.completedSteps} / {game.totalSteps}</Label></div>
       <div className="phone-alert"><span>{t('ENEMY ALERT')}</span><b>{game.alert}%</b></div>
-      {me.wounded && <div className="wounded-notice">{t('✚ You are wounded. You can still act.')} {!medic ? t('No medic in the squad.') : medic.used ? t('Treatment spent.') : medic.id === me.id ? t('You can treat yourself.') : t('Ask {name} for treatment.', { name: medic.name })}</div>}
+      {me.wounded && <div className="wounded-notice">{t('✚ You are wounded. You can still act.')} {medic && !medic.used && medic.id !== me.id && t('Ask {name} for treatment.', { name: medic.name })}</div>}
+      <FieldSkills game={game} request={request} now={now} />
       <div className="phone-loadout"><Label>{t('YOUR EQUIPMENT')}</Label><strong><GearArt id={me.gear} /> {gearName(me.gear, t)}</strong>
         {!missing && flare}
         {me.gear === 'medkit' && (me.used ? <p>{t('Treatment spent.')}</p> : <>
@@ -54,7 +57,10 @@ function MiniGame({ game, request, now, training, emergency }) {
   const reading = role === 'reader' || role === 'verifier';
   const operator = players.find(p => p.id === e.operator);
   let instruction = assignment?.instruction;
-  if (e.type === 'documents' && role === 'operator') instruction = 'Listen to the description, then tap the matching stamp.';
+  if (e.panel) {
+    const Panel = ['wire', 'radio'].includes(e.type) ? PanelPhone : PuzzlePhone;
+    return <div className={`phone-event role-${role}`}><Panel game={game} request={request} now={now} /></div>;
+  }
   if (role === 'hold' && e.type !== 'hold') instruction = e.lookoutDone ? 'Cover secured. The operator can act now.' : 'You are the lookout. Hold until cover is confirmed.';
   if (detonation) instruction = 'Charge armed. Everyone press and hold together until detonation.';
   const heading = t(detonation ? 'FINAL / ALL PLAYERS' : role === 'operator' ? 'YOUR PANEL IS LIVE' : role?.toUpperCase() || '');
@@ -64,11 +70,10 @@ function MiniGame({ game, request, now, training, emergency }) {
     </div>
     <h1>{t(e.title)}</h1>
     {emergency || <>
-      {e.type === 'documents' && role === 'reader' ? <DocumentReader target={assignment.target} name={operator?.name} /> :
-        <div className="assignment-instruction"><Label>{t(reading ? 'READ THIS ALOUD — DO NOT SHOW YOUR SCREEN' : 'YOUR ORDERS')}</Label><p>{instruction && t(instruction)}</p></div>}
-      {role === 'operator' && <OperatorPanel game={game} request={request} />}
+      <div className="assignment-instruction"><Label>{t(reading ? 'READ THIS ALOUD — DO NOT SHOW YOUR SCREEN' : 'YOUR ORDERS')}</Label><p>{instruction && t(instruction)}</p></div>
+      {role === 'operator' && e.type === 'radio' && <RadioPanel game={game} request={request} />}
       {role === 'hold' && <HoldPanel key={String(game.paused)} game={game} request={request} now={now} detonation={detonation} />}
-      {reading && e.type !== 'documents' && <div className="reader-footer"><span>↗</span><p>{t('Find {name}. They have the controls. You have the answer.', { name: operator?.name ?? '' })}</p></div>}
+      {reading && <div className="reader-footer"><span>↗</span><p>{t('Find {name}. They have the controls. You have the answer.', { name: operator?.name ?? '' })}</p></div>}
       {role === 'support' && <p className="field-note">{t('Keep the channel clear. Help relay the message.')}</p>}
     </>}
   </div>;
@@ -89,54 +94,11 @@ function useFault() {
   return [fault, () => { setFault(true); pulse([28, 50, 28]); }];
 }
 
-function Wire({ color, selected, onSelect }) {
-  const { t } = useI18n();
-  const cable = selected ? 'M9 21 C34 21 48 4 74 12 M106 30 C132 38 146 21 171 21' : 'M9 21 C80 -9 100 51 171 21';
-  return <button aria-label={t(`Select ${color} wire`)} aria-pressed={selected} className={`wire ${color}${selected ? ' cut' : ''}`} onClick={onSelect}>
-    <svg viewBox="0 0 180 42" aria-hidden="true" fill="none">
-      {selected && <g stroke="#fda662" strokeWidth="2"><path d="M72 10l14 3m-14 0 12 4m-12-1 10 4M108 32l-14-3m14 0-12-4m12 1-10-4" /></g>}
-      <path d={cable} stroke="#080d0b" strokeWidth="15" />
-      <path d={cable} stroke="currentColor" strokeWidth="12" />
-      <path d={cable} stroke="#0005" strokeWidth="4" transform="translate(0 4)" />
-      <path d={cable} stroke="#fff7" strokeWidth="2" transform="translate(0 -3)" />
-      {[9,171].map(cx => <g key={cx}><circle cx={cx} cy="21" r="8" fill="#a49266" stroke="#141711" strokeWidth="2" /><path d={`M${cx-4} 24l8-6`} stroke="#352e21" strokeWidth="3" /></g>)}
-    </svg>
-    <b>{selected && '✓ '}{t(color.toUpperCase())}</b>
-  </button>;
-}
-
-function Scope({ x, y }) {
-  const { t } = useI18n();
-  return <div className="scope">
-    <svg viewBox="0 0 240 110" aria-hidden="true">
-      <circle cx="166" cy="26" r="16" fill="#e7eab5" />
-      <path fill="#798f70" d="M0 43l40-19 38 24 28-9 38 15 58-30 38 12v74H0Z" />
-      <path fill="#435f4c" d="M0 50l56 18 32-14 72 13 80-24v67H0Z" />
-      <g fill="#233d34" stroke="#233d34" strokeWidth="3">
-        <path d="M81 43h30L96 35ZM84 45h24v10H84Z" />
-        <path fill="none" d="M86 54l-6 31 26-30 5 30-25-30M96 36V20M0 70q65 17 117 4t123-6" />
-        <path stroke="#eadd93" strokeDasharray="4 3" d="M88 49h16" />
-        {[16,33,49,145,188,204,225].map(cx => <path key={cx} transform={`translate(${cx} ${cx%11})`} d="M0 42l-9 21h5l-9 14h26L4 63h5Z" />)}
-        <path d="M0 74q64 16 140 2t100 0v34H0Z" />
-      </g>
-      <g className="reticle" style={{ transform: `translate(${120+(x-5)*17}px, ${55-(y-5)*8}px)` }} fill="none" stroke="#fff2ae">
-        <circle r="15" /><circle r="2" fill="#fff2ae" />
-        <path d="M-200 0h195M5 0h195M0-95v90M0 5v90" />
-        <path strokeWidth="5" strokeDasharray="1 7" d="M-40 0h34M8 0h34M0-40v34M0 8v34" />
-      </g>
-    </svg>
-    <small>{t('W {x} / E {y}', { x, y })}</small>
-  </div>;
-}
-
-function OperatorPanel({ game, request }) {
+function RadioPanel({ game, request }) {
   const { t, locale } = useI18n();
   const e = game.event;
   const lookout = lookoutFor(game);
-  const [value, setValue] = useState('');
   const [frequency, setFrequency] = useState(450);
-  const [x, setX] = useState(5);
-  const [y, setY] = useState(5);
   const [pin, setPin] = useState('');
   const [sending, setSending] = useState(false);
   const [fault, reject] = useFault();
@@ -145,39 +107,28 @@ function OperatorPanel({ game, request }) {
     setFrequency(next);
   }
   const needsPin = e.verifier || game.me.assignment.needsPin;
-  const blocked = sending || (lookout && !e.lookoutDone) || (needsPin && pin.length !== 3) || (e.type === 'wire' && !value);
-  async function submit(data) {
+  const blocked = sending || (lookout && !e.lookoutDone) || (needsPin && pin.length !== 3);
+  async function submit() {
     if (blocked) return;
     setSending(true);
     pulse(18);
     try {
-      if (await request('act', { kind: 'submit', eventId: e.id, pin, ...data }) === null) reject();
+      if (await request('act', { kind: 'submit', eventId: e.id, pin, value: frequency }) === null) reject();
     }
     finally { setSending(false); }
   }
   const frequencyText = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(frequency / 10);
   return <div className={`machine-panel${fault ? ' fault' : ''}`}>
     <div className="instrument-plate" aria-hidden="true"><i className={`pilot${!blocked ? ' lit' : ''}`} />{t(fault ? 'CHECK INPUT' : sending ? 'SENDING' : blocked ? 'STANDBY' : 'READY')}</div>
-    {e.type === 'documents' && <StampChoices options={e.options} disabled={blocked} onChoose={value => submit({ value })} />}
-    {e.type === 'wire' && <>
-      <Label>{t(e.final ? 'SELECT A WIRE / THEN ARM' : 'SELECT A WIRE / THEN DISABLE ALARM')}</Label>
-      <div className="wire-panel">{['red','blue','yellow','green'].map(color => <Wire key={color} color={color} selected={value === color} onSelect={() => { pulse(14); setValue(color); }} />)}</div>
-    </>}
-    {e.type === 'radio' && <>
-      <div className="frequency-display">
-        <label htmlFor="frequency">{t('TUNE FREQUENCY')}</label>
-        {frequencyText} <small>MHz</small>
-        <div className="dial-scale" aria-hidden="true"><i style={{ left: `${frequency-400}%` }} /></div>
-        <div className="range-labels" aria-hidden="true">{[40,42,44,46,48,50].map(n => <span key={n}>{n}</span>)}</div>
-      </div>
-      <input id="frequency" type="range" min="400" max="500" value={frequency} aria-valuetext={`${frequencyText} MHz`} onChange={ev => tune(Number(ev.target.value))} />
-      <div className="fine-tune"><button aria-label={t('Decrease frequency')} disabled={frequency === 400} onClick={() => tune(frequency-1, true)}>−</button><span>{t('FINE TUNE / 0.1 MHz')}</span><button aria-label={t('Increase frequency')} disabled={frequency === 500} onClick={() => tune(frequency+1, true)}>+</button></div>
-    </>}
-    {e.type === 'sniper' && <>
-      <Scope x={x} y={y} />
-      <label htmlFor="windage">{t('WINDAGE / {x}', { x })}</label><input id="windage" type="range" min="1" max="9" value={x} onChange={ev => { pulse(6); setX(Number(ev.target.value)); }} />
-      <label htmlFor="elevation">{t('ELEVATION / {y}', { y })}</label><input id="elevation" type="range" min="1" max="9" value={y} onChange={ev => { pulse(6); setY(Number(ev.target.value)); }} />
-    </>}
+
+    <div className="frequency-display">
+      <label htmlFor="frequency">{t('TUNE FREQUENCY')}</label>
+      {frequencyText} <small>MHz</small>
+      <div className="dial-scale" aria-hidden="true"><i style={{ left: `${frequency-400}%` }} /></div>
+      <div className="range-labels" aria-hidden="true">{[40,42,44,46,48,50].map(n => <span key={n}>{n}</span>)}</div>
+    </div>
+    <input id="frequency" type="range" min="400" max="500" value={frequency} aria-valuetext={`${frequencyText} MHz`} onChange={ev => tune(Number(ev.target.value))} />
+    <div className="fine-tune"><button aria-label={t('Decrease frequency')} disabled={frequency === 400} onClick={() => tune(frequency-1, true)}>−</button><span>{t('FINE TUNE / 0.1 MHz')}</span><button aria-label={t('Increase frequency')} disabled={frequency === 500} onClick={() => tune(frequency+1, true)}>+</button></div>
     {needsPin && <div className="pin-row"><label htmlFor="pin">{t('SECOND READER’S CODE')}</label>
       <input id="pin" inputMode="numeric" autoComplete="off" enterKeyHint="done" maxLength={3} value={pin} placeholder="000"
         onFocus={ev => ev.currentTarget.select()} onKeyDown={ev => { if (ev.key === 'Enter') ev.currentTarget.blur(); }}
@@ -188,10 +139,7 @@ function OperatorPanel({ game, request }) {
         }} />
     </div>}
     {lookout && <p className={`cover-status${e.lookoutDone ? ' secured' : ''}`} role="status">{e.lookoutDone ? t('✓ Cover secured') : t('Waiting for {name} to secure cover', { name: lookout.name })}</p>}
-    {e.type === 'wire' && <button className="button danger" disabled={blocked} onClick={() => submit({ value })}>{t(e.final ? 'Arm detonator' : 'Disable alarm')} <span aria-hidden="true">⚡</span></button>}
-    {e.type === 'radio' && <button className="button primary" disabled={blocked} onClick={() => submit({ value: frequency })}>{t('Transmit identification')} <span aria-hidden="true">↗</span></button>}
-    {e.type === 'sniper' && <button className="button danger" disabled={blocked} onClick={() => submit({ x, y })}>{t('Take the shot')} <span aria-hidden="true">⌖</span></button>}
-    {e.type === 'interrupt' && <><Label>{t('RELAY THE ENEMY APPROACH DIRECTION')}</Label><div className="direction-grid">{['NORTH','EAST','SOUTH','WEST'].map(direction => <button className={`button secondary bearing-${direction}`} key={direction} disabled={blocked} onClick={() => submit({ value: direction })}>{t(direction)}</button>)}</div></>}
+    <button className="button primary" disabled={blocked} onClick={submit}>{t('Transmit identification')} <span aria-hidden="true">↗</span></button>
   </div>;
 }
 

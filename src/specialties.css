@@ -1,0 +1,23 @@
+.specialty-picker, .field-skills {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  text-align: left;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.specialty-picker > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.specialty-picker button, .field-skills button {
+  background: transparent;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  padding: 8px;
+  min-height: 44px;
+  text-align: left;
+}
+.specialty-picker small, .field-skills small { display: block; line-height: 1.35; font-size: 11px; }
+.specialty-picker button[aria-pressed=true] { background: var(--green); color: var(--paper); }
+.field-skills { border-top: 1px solid var(--line); padding-top: 10px; }
+.field-skills button:enabled { background: #c7d1aa; color: #202d21; font-weight: 600; }
+.alert-status { font: 11px/1.35 var(--mono); margin: 4px 0; }
+.night-mode .alert-bar + .alert-status { font-size: clamp(12px, 1vw, 16px); margin: -6px 0 8px; }

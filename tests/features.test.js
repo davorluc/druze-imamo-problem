@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../server/engine.js';
+import { solve } from './solve.js';
 
 function squad(size = 4, speed = 1) {
   let now = 0;
@@ -104,7 +105,8 @@ test('holds only assign and wound participants; pause and disconnect clear press
   assert.deepEqual(game.snapshot().event.holds, []);
   assert.throws(() => hold(p.id), /paused/);
   game.resume(); move(3000);
-  assert.equal(e.deadline - game.now(), 12000);
+  const { weather } = game.conditions;
+  assert.equal(e.deadline - game.now(), 12000 + (weather.obstacle === spec.id ? weather.seconds * 1000 : 0));
   assert.equal(game.now() - game.startedAt, 2000);
   hold(p.id); game.disconnect(p.id);
   assert.throws(() => hold(p.id), /Reconnect/);
@@ -133,18 +135,21 @@ test('connected secondary assignments stay distinct and balanced across failed e
   night();
   game.disconnect(players[5].id);
   const counts = new Map();
+  const spec = game.mission.obstacles.find(o => o.type === 'sniper');
   for (let i = 0; i < 8; i++) {
-    game.createEvent(game.mission.obstacles[0]);
+    game.createEvent(spec);
     const e = game.event;
-    const secondary = [e.reader, e.verifier, ...e.participants];
-    assert.equal(new Set([e.operator, ...secondary]).size, 4);
+    const secondary = [e.reader, ...e.participants];
+    assert.equal(secondary.length, 4);
+    assert.equal(new Set([e.operator, ...secondary]).size, 5);
     for (const id of secondary) {
       assert.ok(players.some(p => p.connected && p.id === id));
       counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     game.resolveEvent(false);
   }
-  assert.deepEqual([...counts.values()], [6, 6, 6, 6]);
+  assert.deepEqual([...counts.values()], [8, 8, 8, 8]);
+  assert.ok(players.every(p => !p.contributions));
 });
 
 test('radio training is optional, repeatable, and isolated from campaign outcomes', () => {
@@ -179,8 +184,9 @@ for (const success of [true, false]) test(`Viaduct detonation ${success ? 'succe
   game.eventsDone = game.mission.obstacles.slice(0, -1).map(o => o.id);
   move(27000);
   const wire = game.event;
-  move(2600);
-  game.act(wire.operator, { eventId: wire.id, value: wire.target });
+  assert.equal(wire.windowMs, 11000); // 50 seconds plus the drafted river escort, at 0.2 speed.
+  move(wire.deadline - game.now() - 1);
+  solve(game, move);
   const e = game.snapshot().event;
   assert.equal(e.id, wire.id); assert.equal(e.stage, 'detonation');
   assert.equal(game.event.spec.id, 'detonation'); assert.equal(e.final, true);
@@ -192,6 +198,10 @@ for (const success of [true, false]) test(`Viaduct detonation ${success ? 'succe
   assert.equal(game.playtest.events.filter(r => r.type === 'detonation_started').length, 1);
   if (success) e.participants.forEach(hold);
   move(2800);
+  assert.equal(game.event, null);
+  assert.equal(game.lastEncounterResult.success, success);
+  assert.equal(game.deadline - game.now(), 1200);
+  move(1200);
   const result = game.results[1];
   assert.equal(result.total, 1); assert.equal(result.objective, success);
   assert.equal(result.cleared, Number(success));
@@ -227,7 +237,7 @@ test('final commendations reflect actual support actions, not bypassed assignmen
 test('Garrison objective still resolves directly after wiring', () => {
   const { game, night } = squad();
   night(); game.createEvent(game.mission.obstacles.at(-1));
-  const e = game.event;
-  game.act(e.operator, { eventId: e.id, value: e.target });
+  solve(game);
   assert.equal(game.event, null); assert.equal(game.snapshot().progress.cleared, 1);
+  assert.ok(game.players.every(p => p.contributions === 1));
 });

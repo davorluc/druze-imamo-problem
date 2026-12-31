@@ -1,7 +1,7 @@
 export const GEAR = [
   { id: 'satchel_charge', name: 'Satchel charge', icon: '▣', desc: 'Plant the final charge. Your squad has the wiring manual.' },
   { id: 'captured_radio', name: 'Captured radio', icon: '▤', desc: 'Spoof radio checks. Someone else knows the frequency.' },
-  { id: 'sniper_rifle', name: 'Sniper rifle', icon: '⌖', desc: 'Silence the lookout. Ask your spotter for coordinates.' },
+  { id: 'sniper_rifle', name: 'Sniper rifle', icon: '⌖', desc: 'Aim at the post described by your spotters.' },
   { id: 'wire_cutters', name: 'Wire cutters', icon: '✂', desc: 'Disable alarms. Never cut without your reader.' },
   { id: 'flare_gun', name: 'Flare gun', icon: '✳', desc: 'One emergency flare per mission. Bypass a non-final obstacle.' },
   { id: 'medkit', name: 'Medkit', icon: '✚', desc: 'One field treatment per mission. Heal a wounded comrade.' },
@@ -9,8 +9,14 @@ export const GEAR = [
 
 const routes = [
   { id: 'road', name: 'Main road', label: 'A', risk: 'Searchlights · gear +4s', x: 34, y: 52 },
-  { id: 'ridge', name: 'Forest ridge', label: 'B', risk: 'Concealed', x: 52, y: 32 },
+  { id: 'ridge', name: 'Forest ridge', label: 'B', risk: 'Gear · first mistake concealed', x: 52, y: 32 },
   { id: 'river', name: 'Riverbed', label: 'C', risk: 'Escort · wiring +5s', x: 64, y: 65 },
+];
+
+export const FIELD_CONDITIONS = [
+  { report: 'Low fog · Searchlight cover +6s', obstacle: 'searchlight', seconds: 6 },
+  { report: 'Late patrol · Orders or papers +6s', obstacle: 'transmission', seconds: 6 },
+  { report: 'Power cuts · Alarm circuit +6s', obstacle: 'wires', seconds: 6 },
 ];
 
 export const MISSIONS = [
@@ -28,7 +34,7 @@ export const MISSIONS = [
       'The riverbed is watched by a machine-gun nest. Bring a sniper or an emergency flare.',
       'The final ammunition-store lock requires a satchel charge. Do not leave it behind.',
       'A flare can bypass one obstacle, but not the final objective.',
-      'Read transmissions aloud immediately. Only one phone receives each warning.',
+      'Report bearings aloud in signal order and confirm each report.',
       'The wiring manual and the live panel are always on different phones.',
       'Treat wounded comrades before extraction to improve the final score.',
       'The garrison clock is three minutes slow. Trust your own watch.',
@@ -37,7 +43,7 @@ export const MISSIONS = [
       { id: 'radio', at: 10, type: 'radio', title: 'PATROL CHECK-IN', prompt: 'The sentry wants tonight’s radio identification.', gear: 'captured_radio', penalty: 15 },
       { id: 'searchlight', type: 'hold', title: 'SEARCHLIGHT SWEEP', prompt: 'Main road team: take cover together.', route: 'road', penalty: 18 },
       { id: 'wires', type: 'wire', title: 'COURTYARD ALARM', prompt: 'Cut the alarm circuit before the gate opens.', gear: 'wire_cutters', penalty: 18 },
-      { id: 'transmission', type: 'interrupt', title: 'INTERCEPTED ORDERS', prompt: 'An urgent transmission is reaching one radio. Read it aloud!', penalty: 12 },
+      { id: 'transmission', type: 'interrupt', title: 'INTERCEPTED ORDERS', prompt: 'Report bearings aloud in signal order and confirm each report.', penalty: 12 },
       { id: 'sniper', type: 'sniper', title: 'WATCHTOWER SENTRY', prompt: 'The river team is pinned down. Spotter, guide your marksman.', gear: 'sniper_rifle', route: 'river', penalty: 20 },
       { id: 'objective', type: 'wire', title: 'BREACH THE AMMUNITION STORE', prompt: 'Open the store, secure the charges, and get out.', gear: 'satchel_charge', requiredRoute: 'river', final: true, penalty: 25 },
     ],
@@ -57,7 +63,7 @@ export const MISSIONS = [
       'If the garrison raid failed, the bridge starts on heightened alert.',
       'The charge cannot be planted without a satchel charge carrier on the riverbed.',
       'A flare buys one free pass through a non-final obstacle.',
-      'Five or six comrades means a second verification code and a lookout on technical jobs.',
+      'The squad must hold the power switch while the correct wire is cut.',
       'A field medic can clear one wound before the final debrief.',
       'The supply train carries winter equipment. Stop it before the far bank.',
     ],

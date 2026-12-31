@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { pressAndHold, solveRadio, solveWire, solvePuzzle } from './panels.js';
 
 async function setRange(locator, value) {
   await locator.evaluate((input, value) => {
@@ -120,71 +121,45 @@ test('four real phone browsers win both missions via private instructions and li
       const title=await host.locator('.live-event h2').innerText();
       if(eventIds.has(title)) { await host.waitForTimeout(80); continue; }
       eventIds.add(title);
-      const diversion = mission === 1 && eventIds.size === 1 ? (async () => {
-        const volunteers = await Promise.all(phones.map(p => p.locator('.diversion-join').count()));
-        const volunteer = phones[volunteers.findIndex(Boolean)];
+      if(eventIds.size===1) await expect(host.locator('.field-strip .squad-status')).toBeInViewport({ratio:1});
+      let volunteer;
+      if (mission === 1 && eventIds.size === 1) {
+        await expect.poll(async () => {
+          const volunteers = await Promise.all(phones.map(p => p.locator('.diversion-join').isVisible()));
+          volunteer = phones[volunteers.indexOf(true)];
+          return volunteers.filter(Boolean).length;
+        }).toBe(1);
+      }
+      const diversion = volunteer ? (async () => {
         await volunteer.locator('.diversion-join').click();
         const code = volunteer.locator('.diversion-code b');
         await expect(code).toHaveCount(6);
         for (const digit of await code.allTextContents()) {
-          await volunteer.locator('.diversion-keys button').filter({ hasText: digit }).click();
+          await volunteer.locator('.diversion-keys button').filter({ hasText: digit }).click({ timeout: 3500 });
         }
         await expect(host.locator('.diversion-status')).toContainText('+100 points');
       })() : null;
-      const holdIndex=await Promise.all(phones.map(p=>p.locator('.role-hold').count()));
-      if(holdIndex.some(Boolean)) {
-        const holder=phones[holdIndex.findIndex(Boolean)];
-        const button=holder.locator('.hold-button');
-        await button.scrollIntoViewIfNeeded();
-        const box=await button.boundingBox();await holder.mouse.move(box.x+box.width/2,box.y+box.height/2);await holder.mouse.down();
+      if(title.includes('SEARCHLIGHT')) {
+        const holder=phones[1]; // Only the main road needs cover.
+        await pressAndHold(holder, holder.locator('.role-hold .hold-button'));
         await expect(host.locator('.live-event')).toBeHidden();
         await holder.mouse.up();
+      } else if(title.includes('CHECK-IN')||title.includes('HQ CALLING')) {
+        await solveRadio(phones);
+      } else if(/SENTRY|GUN NEST|PAPERS|ORDERS|SIGNAL/.test(title)) {
+        await Promise.all([solvePuzzle(phones.filter(phone => phone !== volunteer)), diversion]);
       } else {
-        const roleIndices=await Promise.all(phones.map(p=>p.locator('.role-operator').count()));
-        const operator=phones[roleIndices.findIndex(Boolean)];
-        const readers=await Promise.all(phones.map(p=>p.locator('.role-reader .assignment-instruction p').allTextContents()));
-        const instruction=readers.flat()[0];
-        if(title.includes('CHECK-IN')||title.includes('HQ CALLING')) {
-          const frequency=Number(instruction.match(/([\d.]+) MHz/)[1]);
-          await setRange(operator.locator('#frequency'),Math.round(frequency*10));
-          await operator.getByRole('button',{name:'Transmit identification'}).click();
-        } else if(title.includes('SENTRY')||title.includes('GUN NEST')) {
-          const [,x,y]=instruction.match(/Windage (\d). Elevation (\d)/);
-          await setRange(operator.locator('#windage'),Number(x));await setRange(operator.locator('#elevation'),Number(y));
-          await operator.getByRole('button',{name:'Take the shot'}).click();
-        } else if(title.includes('RAILWAY PAPERS')) {
-          const stamps=await Promise.all(phones.map(p=>p.locator('.stamp-target svg').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))));
-          expect(stamps.flat()).toHaveLength(1);
-          await operator.getByRole('button',{name:stamps.flat()[0],exact:true}).click();
-        } else if(title.includes('ORDERS')||title.includes('SIGNAL')) {
-          const direction=instruction.match(/(NORTH|EAST|SOUTH|WEST)/)[1];
-          await operator.getByRole('button',{name:direction,exact:true}).click();
-        } else {
-          const color=instruction.match(/(RED|BLUE|YELLOW|GREEN)/)[1].toLowerCase();
-          await operator.getByRole('button',{name:`Select ${color} wire`,exact:true}).click();
-          await operator.getByRole('button',{name:title.includes('ALARM')?'Disable alarm':'Arm detonator'}).click();
-          if(mission===1 && eventIds.size===6) {
-            await expect(host.locator('.final-hold')).toContainText('CHARGE ARMED');
-            await Promise.all(phones.map(async phone=>{
-              const button=phone.locator('.detonation .hold-button');
-              await button.scrollIntoViewIfNeeded();
-              const box=await button.boundingBox();
-              await phone.mouse.move(box.x+box.width/2,box.y+box.height/2);
-              await phone.mouse.down();
-            }));
-            await expect(host.locator('.final-hold')).toContainText('4 / 4 HOLDING');
-            await expect(host.locator('.live-event')).toBeHidden();
-            await Promise.all(phones.map(phone=>phone.mouse.up()));
-            await expect(host.locator('.cinematic .finale.success')).toBeVisible();
-          }
-        }
-        if(eventIds.size===1) {
-          await expect(host.locator('.field-strip .squad-status')).toBeInViewport({ratio:1});
-          // A full-page screenshot can outlast the entire recovery interval in drill mode.
+        await solveWire(phones);
+        if(mission===1 && eventIds.size===6) {
+          await expect(host.locator('.final-hold')).toContainText('CHARGE ARMED');
+          await Promise.all(phones.map(phone=>pressAndHold(phone, phone.locator('.detonation .hold-button'))));
+          await expect(host.locator('.final-hold')).toContainText('4 / 4 HOLDING');
+          await expect(host.locator('.live-event')).toBeHidden();
+          await Promise.all(phones.map(phone=>phone.mouse.up()));
+          await expect(host.locator('.cinematic .finale.success')).toBeVisible();
         }
       }
       await expect(host.locator('.live-event h2').filter({ hasText: title })).toHaveCount(0);
-      if (diversion) await diversion;
       if (mission === 1 && eventIds.size === 2) {
         await expect(host.locator('.checkpoint')).toBeVisible();
         await expect(host.locator('.checkpoint-intel')).toHaveCount(0);
@@ -213,6 +188,10 @@ test('four real phone browsers win both missions via private instructions and li
   expect(report.status).toBe('completed');
   expect(report.summary.encounters).toBe(12);
   expect(report.summary.successes).toBe(12);
+  const panels = report.encounters.filter(e => e.encounterType !== 'hold');
+  expect(panels).toHaveLength(10);
+  // Route, weather and the viaduct finale can extend the base window.
+  for (const panel of panels) expect(panel.windowMs).toBeGreaterThanOrEqual(40000 * report.speed);
   expect(report.summary.failures).toBe(0);
   expect(report.summary.score).toBe(3875);
   expect(report.loadouts).toHaveLength(8);

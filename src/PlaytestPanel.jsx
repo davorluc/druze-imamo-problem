@@ -62,9 +62,9 @@ export function PlaytestPanel({ request, storage }) {
       <div className="eyebrow">{t('NIGHT PARTICIPATION')}</div>
       {report.players.filter(p => p.participation).map(({ id, name, participation: p }) => <p key={id}>
         <strong>{name}</strong> · {t('{count} encounters · longest inactive: {duration}', { count: number.format(p.encounters), duration: inactive(p) })}<br />
-        {t('Operator {operator} · reader {reader} · verifier {verifier} · lookout {lookout} · hold {hold} · missed {missed} · without input {noInput}', {
-          operator: number.format(p.roles.operator), reader: number.format(p.roles.reader), verifier: number.format(p.roles.verifier),
-          lookout: number.format(p.roles.lookout), hold: number.format(p.roles.hold), missed: number.format(p.missedAssignments), noInput: number.format(p.withoutInput),
+        {t('Operator {operator} · reader {reader} · partner {partner} · assists {assists} · hold {hold} · missed {missed} · without input {noInput}', {
+          operator: number.format(p.roles.operator), reader: number.format(p.roles.reader), partner: number.format(p.roles.partner),
+          assists: number.format(p.assists), hold: number.format(p.roles.hold), missed: number.format(p.missedAssignments), noInput: number.format(p.withoutInput),
         })}
       </p>)}
       <p>{t(report.definitions.participation)} {t(report.definitions.inactivity)}</p>

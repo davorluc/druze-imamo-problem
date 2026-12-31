@@ -66,6 +66,62 @@ test('only current, confirmed treatment and successful mission two diversion are
   assert.deepEqual(buildStory(game), [medic]);
 });
 
+test('a solved panel names the crew once, without treating secondary players as lookouts', () => {
+  const game = mission([
+    { ...start, participants: ['c', 'a', 'b', 'unknown'], alertBefore: 35 },
+    { ...answer, correct: false }, answer, { ...finish, alertAfter: 40 },
+  ]);
+  assert.deepEqual(buildStory(game), [{
+    kind: 'recovery', playerId: 'a', teammateIds: ['b', 'c'], obstacleId: 'radio', alertBefore: 35, alertAfter: 40,
+  }]);
+  game.playtest.events.at(-1).cause = 'flare';
+  assert.deepEqual(buildStory(game), []);
+});
+
+test('a searchlight hold names only the road team and a flare reports the recorded drop', () => {
+  const hold = mission([{ ...start, encounterType: 'hold', participants: ['b', 'c'] }, finish], 'searchlight');
+  assert.deepEqual(buildStory(hold), [{ kind: 'hold', obstacleId: 'searchlight', teammateIds: ['b', 'c'] }]);
+  const flare = mission([
+    { ...start, participants: ['c'], alertBefore: 3 },
+    { type: 'action_submitted', kind: 'flare', playerId: 'c' }, { ...finish, cause: 'flare', alertAfter: 0 },
+  ]);
+  assert.deepEqual(buildStory(flare), [{ kind: 'flare', playerId: 'c', obstacleId: 'radio', alertBefore: 3, alertAfter: 0 }]);
+});
+
+test('a failed panel reports actual assists, net alert, and later treatment without crediting a solve', () => {
+  const assist = { type: 'panel_assisted', playerId: 'c', kind: 'secret' };
+  const game = mission([
+    { ...start, participants: ['c'], alertBefore: 90 }, assist, assist, { ...assist, playerId: 'unknown' },
+    { ...finish, success: false, cause: 'incorrect_attempts', alertAfter: 100, woundedPlayerId: 'a', remainingMs: 0 },
+    { type: 'field_support', action: 'quartermaster', playerId: 'c', targetId: 'a' },
+    { type: 'field_support', action: 'aid', playerId: 'b', targetId: 'a' },
+  ]);
+  game.outcomes[0].success = false;
+  assert.deepEqual(buildStory(game), [{
+    kind: 'attempts', obstacleId: 'radio', alertBefore: 90, alertAfter: 100,
+    teammateIds: ['c'], targetId: 'a', medicId: 'b',
+  }]);
+});
+
+test('a failed final hold remembers the armed charge, not a successful detonation', () => {
+  const game = mission([
+    { ...start, encounterType: 'wire', participants: ['c'] }, answer,
+    { type: 'detonation_started', participants: ['a', 'b', 'c'] },
+    { ...finish, success: false, cause: 'timeout', remainingMs: 0 },
+  ], 'objective');
+  game.outcomes[0].success = false;
+  assert.deepEqual(buildStory(game), [{ kind: 'armed', obstacleId: 'objective', teammateIds: ['a', 'b', 'c'] }]);
+});
+
+test('only rising thresholds and confirmed current field support make the alert story', () => {
+  const rescue = { type: 'field_support', playerId: 'b', action: 'rescue', alert: 75 };
+  const game = mission([
+    { type: 'alert_threshold', level: 100 }, { ...rescue, phase: 'TRAINING' }, { ...rescue, playerId: 'unknown' },
+    { ...rescue, type: 'action_submitted' }, { ...rescue, at: 50001 }, rescue, { type: 'alert_threshold', level: 75 },
+  ]);
+  assert.deepEqual(buildStory(game), [{ kind: 'alarm', level: 100 }, { kind: 'rescue', playerId: 'b', alertAfter: 75 }]);
+});
+
 test('all story translations preserve fields and literal player names', () => {
   const slots = text => [...text.matchAll(/\{\w+\}/g)].map(m => m[0]).sort();
   for (const locale of ['en', 'de', 'es', 'bs']) {

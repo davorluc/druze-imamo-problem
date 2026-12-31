@@ -1,0 +1,18 @@
+.tv-mixer { position: relative; flex: none; }
+.tv-mixer summary { display: grid; place-items: center; list-style: none; cursor: pointer; }
+.tv-mixer summary::-webkit-details-marker { display: none; }
+.tv-mixer[open] summary { border-color: currentColor; }
+.tv-mixer-panel {
+  position: absolute;
+  z-index: 30;
+  inset: calc(100% + 8px) 0 auto auto;
+  width: min(240px, 70vw);
+  padding: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 3px 5px 12px #0003;
+}
+.tv-mixer label { display: grid; grid-template-columns: 1fr auto; gap: 6px; font: 13px var(--mono); }
+.tv-mixer label + label { margin-top: 12px; }
+.tv-mixer input { grid-column: 1 / -1; width: 100%; margin: 0; height: 24px; accent-color: var(--green); }

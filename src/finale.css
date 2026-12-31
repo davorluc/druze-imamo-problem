@@ -1,0 +1,43 @@
+.tactical-map.survey.finale {
+  --signal-iron: #ffcf83;
+  background: #101e22;
+  color: #fff0cc;
+  container-type: inline-size;
+}
+.map-panel > .finale + .map-legend { display: none; }
+.tactical-map.survey.finale.armed { --signal-iron: #c0ee99; }
+.tactical-map.survey.finale > svg { overflow: hidden; height: auto; min-height: 0; max-height: none; }
+.host-page .tactical-map.survey.finale.night > svg { min-height: 0; flex: 1 1 0; }
+.iron-header, .iron-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: clamp(8px, 2cqw, 22px) 3%;
+  text-transform: uppercase;
+  font: 600 clamp(11px, 2cqw, 24px)/1.2 var(--mono);
+}
+.iron-header small { color: var(--signal-iron); font: inherit; letter-spacing: .08em; }
+.iron-header b, .iron-footer b { display: block; font: 700 clamp(20px, 5cqw, 62px)/1.05 var(--display); }
+.iron-header time { color: var(--signal-iron); font: 700 9cqw/1 var(--display); font-variant-numeric: tabular-nums; }
+.iron-footer b { font-size: clamp(16px, 3.4cqw, 42px); }
+.iron-footer span { text-align: right; color: var(--signal-iron); }
+.iron-meter { height: 6px; flex: none; background: #364743; }
+.iron-meter i { display: block; height: 100%; background: #ffb669; transform-origin: left; }
+.iron-footer + .iron-meter i { background: var(--signal-iron); }
+.finale .iron-number { fill: #101e22; font: 700 23px var(--mono); }
+.finale .iron-name { fill: #fff0cc; font: 600 21px var(--mono); }
+@media (prefers-reduced-motion: no-preference) {
+  .finale.night:not(.survey-paused) .iron-engine { transition: transform .2s linear; }
+}
+.iron-placement { animation: iron-place .36s ease-out backwards; }
+.iron-pulse { animation: iron-pulse 1s ease-out infinite; opacity: .3; }
+.iron-steam { animation: iron-drift 1.5s linear infinite; opacity: .45; }
+.iron-spark { animation: iron-spark .85s .5s ease-out both; opacity: 0; }
+@keyframes iron-place { from { opacity: 0; transform: translateY(16px); } }
+@keyframes iron-pulse { to { opacity: 0; transform: scale(1.6); } }
+@keyframes iron-drift { to { opacity: 0; transform: translate(-35px,-22px); } }
+@keyframes iron-spark {
+  from { opacity: 1; }
+  to { opacity: 0; transform: translateY(-170px); }
+}

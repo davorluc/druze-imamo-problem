@@ -73,6 +73,9 @@ test('Socket.io validates host authority, roster capacity, private snapshots and
   assert.ok(host.state.players.every(p=>!p.token&&!p.clues));
   await until(phones[0],state=>state?.phase==='BRIEFING');
   assert.equal(phones[0].state.me.clues.length,2);
+  assert.equal(host.state.conditions.intel,undefined);
+  const intel=phones[0].state.conditions.intel;
+  assert.equal(intel.length,1);
   assert.equal(phones[0].state.mission.clues,undefined);
   assert.equal(phones[0].state.playtestStorage,undefined);
   assert.match((await send(phones[0],'exportPlaytest')).error,/Only the host/);
@@ -84,6 +87,7 @@ test('Socket.io validates host authority, roster capacity, private snapshots and
   assert.equal((await send(returning,'join',{code:room.code,token:credentials[0].token,portrait:0})).ok,true);
   assert.equal(returning.state.me.id,credentials[0].playerId);
   assert.equal(returning.state.me.portrait,5);
+  assert.deepEqual(returning.state.conditions.intel,intel);
   assert.equal(returning.state.players.length,6);
   assert.match((await send(phones[0],'ready',{ready:true})).error,/Room not found/);
   const newHost=await client();

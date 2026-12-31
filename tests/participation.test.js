@@ -19,6 +19,27 @@ function fixture() {
   };
 }
 
+test('squad metrics separate spoken clues from controls and count assists once per panel', () => {
+  const { record, move, enter, start, resolve, report } = fixture();
+  enter('NIGHT_ACTION');
+  start('wire', { cooperative: true, verifier: null, participants: ['c', 'd'], controls: ['d'] });
+  move(250);
+  for (let i = 0; i < 3; i++) record('panel_assisted', { eventId: 'wire', playerId: 'd', kind: 'power' });
+  move(1300);
+  record('action_submitted', { eventId: 'wire', playerId: 'a', kind: 'submission' });
+  resolve('wire');
+  start('docs', { cooperative: true, verifier: null, participants: ['c', 'd'], controls: ['b', 'c', 'd'] });
+  move(1000); resolve('docs', 'timeout');
+  const result = report();
+  const [, reader, color, power] = result.players.map(p => p.participation);
+  assert.equal(result.encounters[0].firstActionMs, 250);
+  assert.equal(result.encounters[0].firstSubmissionMs, 1550);
+  assert.equal(power.roles.partner, 2);
+  assert.equal(power.assists, 1);
+  assert.equal(power.submissions, 0);
+  for (const p of [reader, color, power]) assert.equal(p.withoutInput, 1);
+});
+
 test('night assignments use actual roles, not training, avoided routes or placeholder operators', () => {
   const { record, move, enter, start, resolve, report } = fixture();
   enter('TRAINING'); start('practice'); move(30000);

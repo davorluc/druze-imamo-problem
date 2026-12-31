@@ -85,6 +85,17 @@ for (const alert of [25, 5]) test(`success credits once and reduces alert from $
   assert.equal(game.credits.get(first.id).diversion, 1);
 });
 
+test('a late volunteer still gets a full scaled code window', () => {
+  const { game, first, act, setTime } = fixture();
+  startDiversion(game);
+  setTime(game.diversion.deadline - 1);
+  act(first);
+  assert.equal(game.diversion.deadline - game.now(), 18000 * game.speed);
+  setTime(10001);
+  tickDiversion(game);
+  assert.equal(game.diversion.playerId, first.id);
+});
+
 test('unclaimed expiry is harmless; only the shifted deadline matters', () => {
   const { game, first, act, setTime } = fixture();
   startDiversion(game);

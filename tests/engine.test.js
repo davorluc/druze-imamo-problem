@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../server/engine.js';
 import { MISSIONS } from '../shared/content.js';
+import { alignRadio, solve } from './solve.js';
 
 function squad(count = 4, speed = 1, { inLobby = false } = {}) {
   let now = 10000;
@@ -23,19 +24,50 @@ function loadout(game, advance) {
   game.players.forEach((p, i) => game.plan(p.id, { route: i === 0 ? 'river' : i === 1 ? 'road' : 'ridge', gear: game.gearPool[i].id, lock: true }));
   finishReview(game, advance);
 }
-function solve(game, advance) {
-  const e = game.event;
-  if (!e) return;
-  if (e.participants.length) {
-    e.participants.forEach(id => game.act(id, { kind: 'hold', down: true, eventId: e.id }));
-    advance(3001 * game.speed);
-    if (!game.event) return;
-  }
-  const data = { kind: 'submit', eventId: e.id, pin: e.pin };
-  if (e.spec.type === 'sniper') Object.assign(data, e.target);
-  else data.value = e.spec.type === 'interrupt' ? e.warning : e.target;
-  game.act(e.operator, data);
+function checkWindow(game, seconds) {
+  const { spec } = game.event;
+  const { weather, intel } = game.conditions;
+  const carrier = game.players.find(p => p.gear === spec.gear);
+  const report = [...intel.values()].flat().find(r => r.gear === spec.gear && r.route === carrier?.route);
+  const bonus = (weather.obstacle === spec.id ? weather.seconds : 0) + (report?.seconds ?? 0);
+  const expected = (seconds + bonus) * 1000 * game.speed;
+  const { windowMs, deadline } = game.snapshot().event;
+  assert.equal(windowMs, expected);
+  assert.equal(deadline - game.now(), expected);
 }
+
+test('replacing a connected switch phone drops live power isolation until pressed again', () => {
+  const { game, advance } = squad();
+  game.start(); game.advance(); loadout(game, advance);
+  game.createEvent(game.mission.obstacles.find(o => o.id === 'wires'));
+  const { id, panel } = game.event;
+  const holder = game.players.find(p => p.id === panel.roles.power);
+  const press = () => game.act(holder.id, { eventId: id, kind: 'power', active: true });
+  press();
+  assert.equal(game.snapshot().event.panel.ready, true);
+  game.join(holder.name, holder.token);
+  assert.equal(game.snapshot().event.panel.ready, false);
+  press();
+  assert.equal(game.snapshot().event.panel.ready, true);
+});
+
+test('ridge cover saves alert on the first equipment error, but still spends an attempt', () => {
+  const { game, advance } = squad();
+  game.start(); game.advance(); loadout(game, advance);
+  game.players[1].route = 'ridge';
+  advance(10000);
+  const { operator } = game.event;
+  const answer = alignRadio(game);
+  const frequency = game.snapshot(operator).event.panel.frequencies.find(f => f !== answer.frequency);
+  const wrong = () => game.act(operator, { ...answer, frequency });
+  assert.throws(wrong, /Ridge cover/);
+  assert.equal(game.event.attempts, 1);
+  assert.equal(game.alert, 0);
+  assert.throws(wrong, /Incorrect/);
+  assert.equal(game.alert, 5);
+  game.act(operator, answer);
+  assert.equal(game.progress.cleared, 1);
+});
 
 test('route bonuses follow the carrier, with a real cost for escorting the charge', () => {
   for (const escort of [false, true]) {
@@ -45,7 +77,7 @@ test('route bonuses follow the carrier, with a real cost for escorting the charg
     const radio = game.players.find(p => p.gear === 'captured_radio');
     radio.route = 'road';
     game.createEvent(panel('radio'));
-    assert.equal(game.event.windowMs, 18000);
+    checkWindow(game, 44);
     solve(game, advance);
     assert.equal(game.nextAt - game.now(), 6000);
     radio.route = escort ? 'river' : 'ridge';
@@ -54,7 +86,7 @@ test('route bonuses follow the carrier, with a real cost for escorting the charg
     assert.equal(game.alert, panel('sniper').penalty + (escort ? 5 : 0));
     assert.equal(game.nextAt - game.now(), 7000);
     game.createEvent(panel('objective'));
-    assert.equal(game.event.windowMs, escort ? 19000 : 14000);
+    checkWindow(game, escort ? 45 : 40);
   }
 });
 
@@ -77,21 +109,27 @@ for (const n of [4, 5, 6]) {
           advance(game.nextAt - game.now());
         }
         assert.equal(game.event.spec.id, spec.id);
-        if (n >= 5 && ['wire', 'radio', 'sniper'].includes(spec.type)) {
-          assert.ok(game.event.verifier);
-          assert.equal(game.event.participants.length, 1);
-        }
-        const { id } = game.event;
-        if (spec.type === 'documents') {
-          const { reader, operator, target } = game.event;
-          const options = game.snapshot(operator).event.options;
-          assert.equal(new Set(options).size, 4);
-          assert.ok(options.includes(target));
-          assert.equal(game.snapshot().event.options, undefined);
+        checkWindow(game, spec.type === 'hold' ? 14 : mission && spec.final ? 50 : spec.type === 'radio' ? 44 : 40);
+        const { id, operator, reader, participants } = game.event;
+        const assigned = spec.type === 'hold' ? participants : [operator, reader, ...participants];
+        const before = game.players.map(p => p.contributions);
+        const diverted = mission === 1 && spec.type === 'sniper';
+        if (spec.type !== 'hold') {
+          assert.equal(new Set(assigned).size, n - Number(diverted));
           for (const p of game.players) {
-            const view = game.snapshot(p.id);
-            assert.equal(view.me.assignment.target, p.id === reader ? target : undefined);
-            assert.equal(Boolean(view.event.options), p.id === operator);
+            assert.equal(assigned.includes(p.id), !game.snapshot(p.id).diversion?.eligible);
+          }
+        }
+        if (spec.type === 'documents') {
+          const { panel } = game.snapshot().event;
+          assert.deepEqual(Object.keys(panel), ['roles']);
+          const { options } = game.snapshot(operator).event.panel;
+          assert.equal(new Set(options).size, n === 4 ? 4 : 6);
+          for (const p of game.players) {
+            const view = game.snapshot(p.id).event.panel;
+            assert.equal(Boolean(view.options), p.id === operator);
+            assert.deepEqual(view.clue, game.event.panel.clues[p.id]);
+            assert.equal(view.target, undefined);
           }
         }
         solve(game, advance);
@@ -106,6 +144,7 @@ for (const n of [4, 5, 6]) {
           assert.equal(game.snapshot().lastEncounterResult.success, true);
         }
         assert.equal(game.event, null);
+        game.players.forEach((p, i) => assert.equal(p.contributions, before[i] + Number(assigned.includes(p.id))));
       }
       advance(game.deadline - game.now());
       assert.equal(game.phase, 'DEBRIEF');
@@ -163,7 +202,7 @@ test('cannot start early, share gear, change locked plan, or bypass active state
   assert.throws(() => game.act(a.id, {}), /No active/);
 });
 
-test('public snapshots do not expose intel, tokens, randomized answers or authentication codes', () => {
+test('public snapshots hide intel, tokens and answers; radio clues stay on their assigned phones', () => {
   const { game, advance } = squad(6);
   game.start(); game.advance(); loadout(game, advance);
   game.createEvent(MISSIONS[0].obstacles[0]);
@@ -175,12 +214,19 @@ test('public snapshots do not expose intel, tokens, randomized answers or authen
   assert.equal(host.event.target, undefined);
   assert.equal(host.event.pin, undefined);
   assert.equal(host.hostToken, undefined);
-  const operator = game.snapshot(game.event.operator);
-  assert.ok(!operator.me.assignment.instruction.includes('MHz'));
-  assert.equal(operator.me.token, undefined);
-  const reader = game.snapshot(game.event.reader);
-  assert.match(reader.me.assignment.instruction, /MHz/);
-  assert.equal(reader.me.clues.length, 2);
+  const { roles, clues } = game.event.panel;
+  assert.deepEqual(host.event.panel, { roles, ready: false });
+  for (const [role, id] of Object.entries(roles)) {
+    const { me, event: { panel } } = game.snapshot(id);
+    assert.equal(me.token, undefined);
+    assert.equal(me.clues.length, 2);
+    assert.equal(panel.role, role);
+    assert.deepEqual(panel.clue, clues[role]);
+    assert.equal(panel.clues, undefined);
+    assert.equal(panel.response, undefined);
+    assert.equal(Boolean(panel.frequencies), role === 'operator');
+    assert.equal(Boolean(panel.bearings), role === 'antenna');
+  }
 });
 
 test('host and phone snapshots show the latest encounter success until the next mission', () => {
@@ -192,7 +238,7 @@ test('host and phone snapshots show the latest encounter success until the next 
   const { id, operator } = game.event;
   assert.equal(game.snapshot(operator).lastEncounterResult, null);
   solve(game, advance);
-  const result = { id, title: first.title, success: true, reason: '', at: game.now() };
+  const result = { id, title: first.title, success: true, actorId: operator, reason: '', at: game.now() };
   assert.equal(game.snapshot().event, null);
   assert.deepEqual(game.snapshot().lastEncounterResult, result);
   assert.deepEqual(game.snapshot(operator).lastEncounterResult, result);
@@ -217,7 +263,7 @@ test('encounter timeout and night end expose distinct feedback without changing 
   advance(timedOut.deadline - game.now());
   assert.deepEqual(game.snapshot().lastEncounterResult, {
     id: timedOut.id, title: first.title, success: false, reason: 'Time ran out.', at: timedOut.deadline,
-    alertPenalty: first.penalty, woundedPlayerId: timedOut.operator,
+    actorId: timedOut.operator, alertPenalty: first.penalty, woundedPlayerId: timedOut.operator,
   });
   assert.deepEqual(game.log[0], { text: `FAILED · ${first.title}`, at: timedOut.deadline });
 
@@ -227,7 +273,7 @@ test('encounter timeout and night end expose distinct feedback without changing 
   assert.equal(game.phase, 'DEBRIEF');
   assert.deepEqual(game.snapshot(interrupted.operator).lastEncounterResult, {
     id: interrupted.id, title: second.title, success: false, reason: 'Night phase ended.', at: game.now(),
-    alertPenalty: second.penalty, woundedPlayerId: null, // the only road player was already wounded
+    actorId: null, alertPenalty: second.penalty, woundedPlayerId: null, // the only road player was already wounded
   });
   assert.equal(game.log[0].text, `FAILED · ${second.title}`);
   assert.deepEqual(game.playtest.events.filter(e => e.type === 'encounter_resolved').map(({ cause, reason }) => ({ cause, reason })), [
@@ -271,6 +317,7 @@ test('failures cause wounds and alert, flare is single-use, medic heals once', (
   game.createEvent(spec); game.act(flare.id,{kind:'flare',eventId:game.event.id});
   assert.equal(game.event,null); assert.equal(flare.used,true);
   assert.equal(game.snapshot().lastEncounterResult.reason, 'Emergency flare deployed.');
+  assert.equal(game.snapshot().lastEncounterResult.actorId, flare.id);
   game.createEvent(spec);
   assert.throws(()=>game.act(flare.id,{kind:'flare',eventId:game.event.id}),/unavailable/);
 });
@@ -280,7 +327,13 @@ test('day timeout drafts unique gear; night timeout resolves failure and prep pe
   game.start(); advance(30000); advance(180000);
   assert.equal(game.phase,'NIGHT_ACTION');
   assert.equal(new Set(game.players.map(p=>p.gear)).size,5);
-  for (let i=0;i<150;i++) advance(1000);
+  for (const spec of game.mission.obstacles) {
+    advance(game.nextAt - game.now());
+    assert.equal(game.event.spec.id, spec.id);
+    advance(game.event.deadline - game.now());
+    assert.equal(game.lastEncounterResult.reason, 'Time ran out.');
+  }
+  advance(game.deadline - game.now());
   assert.equal(game.phase,'DEBRIEF'); assert.equal(game.results[0].success,false);
   advance(45000); assert.equal(game.phase,'BRIEFING'); assert.equal(game.alert,25);
 });
@@ -288,13 +341,16 @@ test('day timeout drafts unique gear; night timeout resolves failure and prep pe
 test('wrong answers incur alert and three failures close a panel; stale actions are rejected', () => {
   const { game, advance } = squad(); game.start(); game.advance(); loadout(game, advance);
   game.createEvent(MISSIONS[0].obstacles[0]);
-  const e=game.event;
-  assert.throws(()=>game.act(e.reader,{kind:'submit',eventId:e.id,value:e.target}),/assigned operator/);
-  for(let i=0;i<2;i++) assert.throws(()=>game.act(e.operator,{kind:'submit',eventId:e.id,value:-1}),/attempts left/);
-  game.act(e.operator,{kind:'submit',eventId:e.id,value:-1});
+  const { reader, operator } = game.event;
+  const answer = alignRadio(game);
+  const frequency = game.snapshot(operator).event.panel.frequencies.find(f => f !== answer.frequency);
+  const wrong = () => game.act(operator, { ...answer, frequency });
+  assert.throws(() => game.act(reader, answer), /Invalid panel action/);
+  for (let i = 0; i < 2; i++) assert.throws(wrong, /attempts left/);
+  wrong();
   assert.equal(game.event,null); assert.equal(game.alert,30);
   assert.equal(game.snapshot().lastEncounterResult.reason, 'Three incorrect attempts.');
-  assert.throws(()=>game.act(e.operator,{kind:'submit',eventId:e.id,value:e.target}),/already ended/);
+  assert.throws(() => game.act(operator, answer), /already ended/);
 });
 
 test('riverbed placement is mandatory for the viaduct objective; absent gear fails explicitly', () => {
@@ -334,6 +390,13 @@ test('joins accept all six portraits, including duplicates, and default to the j
 
 test('quick drill scales phase timers, obstacles and synchronized holds consistently', () => {
   const {game,advance}=squad(6,.2);game.start();advance(6000);loadout(game, advance);advance(2000);
-  assert.equal(game.event.spec.id,'radio');solve(game,advance);assert.equal(game.event,null);
+  assert.equal(game.event.spec.id, 'radio');
+  checkWindow(game, 44);
+  solve(game, advance);
+  assert.equal(game.event, null);
+  advance(game.nextAt - game.now());
+  checkWindow(game, 14);
+  solve(game, advance);
+  assert.equal(game.event, null);
   assert.equal(game.alert,0);
 });

@@ -6,6 +6,9 @@ import { ScreenAwake } from './ScreenAwake.jsx';
 import { useI18n } from './i18n.jsx';
 import './phone.css';
 
+import { SpecialtyPicker } from './Specialties.jsx';
+import { Conditions } from './Conditions.jsx';
+
 function Lobby({ game, index, request, leave }) {
   const { t } = useI18n();
   const { me, players } = game;
@@ -24,6 +27,7 @@ function Lobby({ game, index, request, leave }) {
         </div>
       </div>
       <h1>{t('You’re in.')}</h1>
+      <SpecialtyPicker game={game} request={request} />
       <p role="status">{t('{count} of 6 comrades have answered.', { count: players.length })} <strong>{t('{count} ready.', { count: players.filter(p => p.ready).length })}</strong></p>
       <button className={`button ${me.ready ? 'secondary' : 'primary'}`} aria-pressed={me.ready}
         onClick={() => request('ready', { ready: !me.ready })}>
@@ -75,6 +79,7 @@ function Planning({ game, request }) {
         .phone-plan .intel-stack > summary::after { content: attr(data-show); }
         .phone-plan .intel-stack[open] > summary::after { content: attr(data-fold); }
       `}</style>
+      <Conditions game={game} />
       <details className="intel-stack" open>
         <summary data-show={t('Show +')} data-fold={t('Fold −')}>{t('Private intel / Read aloud')}</summary>
         {me.clues.map((clue, i) => (
@@ -92,7 +97,7 @@ function Planning({ game, request }) {
             </button>
           ))}
         </div>
-        <p className="field-note">{t('Road: extra time for your gear, but hold together under searchlights. River: send an escort with the charge for extra wiring time, but a failed sniper shot costs 5 more alert.')}</p>
+        <p className="field-note">{t('Ridge: the first wrong answer on your gear costs no alert. You still lose an attempt.')}</p>
         <Label>{t('02 / CLAIM YOUR GEAR')}</Label>
         <div className="gear-options">
           {game.gearPool.map(item => {

@@ -63,7 +63,10 @@ export function actDiversion(game, player, data) {
   if (!eligible(d, player)) throw new Error('Diversion unavailable.');
   if (data.action === 'volunteer' && !d.playerId) {
     d.playerId = player.id;
-    game.record('diversion_claimed', { diversionId: d.id, playerId: player.id });
+    // Reading the offer and deciding to volunteer must not consume the code window.
+    const windowMs = 18000 * game.speed;
+    d.deadline = game.now() + windowMs;
+    game.record('diversion_claimed', { diversionId: d.id, playerId: player.id, windowMs });
     game.addLog(`${player.name} is distracting the patrol.`);
     return;
   }

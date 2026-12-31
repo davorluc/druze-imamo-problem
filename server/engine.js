@@ -1,10 +1,18 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Playtest } from './playtest.js';
-import { makeDocuments } from '../shared/documents.js';
+import { setupPanel, panelView, panelAction, clearPanel } from './panels.js';
+import { setupPuzzle, puzzleView, puzzleAction, clearPuzzle } from './field-puzzles.js';
+import { setupConditions, conditionView, applyConditions } from './conditions.js';
+import { startSpecialties, specialtyView, specialtyAction, updateAlert } from './specialties.js';
+
+const instrument = e => ['wire', 'radio'].includes(e.spec.type);
+function resetControls(e, id) {
+  if (e?.panel) (instrument(e) ? clearPanel : clearPuzzle)(e, id);
+}
 import { startCheckpoint, tickCheckpoint, voteCheckpoint, checkpointView } from './checkpoint.js';
 import { startDiversion, tickDiversion, actDiversion, diversionView } from './diversion.js';
 import { buildStory } from './stories.js';
-import { MISSIONS, GEAR, PHASE_SECONDS, COLORS, PLAYER_COLORS } from '../shared/content.js';
+import { MISSIONS, GEAR, PHASE_SECONDS, PLAYER_COLORS } from '../shared/content.js';
 import { PORTRAIT_COUNT } from '../shared/portraits.js';
 
 const choose = (xs) => xs[randomInt(xs.length)];
@@ -56,7 +64,14 @@ export class Game {
   join(name, token, portrait) {
     validatePortrait(portrait);
     const existing = this.players.find(p => p.token === token);
-    if (existing) { this.record('player_rejoined', { playerId: existing.id, wasConnected: existing.connected }); existing.connected = true; return existing; }
+    if (existing) {
+      // A replacement tab can supersede the old socket before its disconnect arrives.
+      resetControls(this.event, existing.id);
+      if (this.event?.holds) delete this.event.holds[existing.id];
+      this.record('player_rejoined', { playerId: existing.id, wasConnected: existing.connected });
+      existing.connected = true;
+      return existing;
+    }
     requireThat(this.phase === 'LOBBY', 'This operation has already started. Rejoin from your original browser.');
     requireThat(this.players.length < 6, 'This squad is full (6 comrades maximum).');
     requireThat(typeof name === 'string' && name.trim().length >= 2 && name.trim().length <= 18, 'Use a codename of 2–18 characters.');
@@ -70,7 +85,9 @@ export class Game {
     const p = this.players.find(p => p.id === id);
     if (p) {
       if (p.connected) this.record('player_disconnected', { playerId: id, reason, eventId: this.event?.id ?? null });
-      p.connected = false; if (this.event?.holds) delete this.event.holds[id];
+      p.connected = false;
+      resetControls(this.event, id);
+      if (this.event?.holds) delete this.event.holds[id];
     }
   }
   remove(id) {
@@ -102,6 +119,7 @@ export class Game {
     requireThat(this.deadline !== null, 'No active timer to pause.');
     this.pausedAt = this.now();
     if (this.event) this.event.holds = {};
+    resetControls(this.event);
     this.record('game_paused', { eventId: this.event?.id ?? null });
   }
   resume() {
@@ -155,6 +173,8 @@ export class Game {
         p.route = null; p.gear = null; p.locked = false; p.wounded = false; p.used = false;
         p.clues = this.mission.clues.slice(0, clueCount).filter((_, j) => j % this.players.length === i);
       });
+      setupConditions(this);
+      startSpecialties(this);
     }
     if (phase === 'NIGHT_ACTION') {
       // Cover the objective and unavoidable panels before route-specific or support gear.
@@ -214,6 +234,10 @@ export class Game {
     }
   }
   tick() {
+    this.step();
+    if (this.phase === 'NIGHT_ACTION' && !this.paused) updateAlert(this);
+  }
+  step() {
     const now = this.now();
     if (this.paused) {
       if (this.resumeAt === null || now < this.resumeAt) return;
@@ -231,7 +255,7 @@ export class Game {
     if (this.phase === 'NIGHT_ACTION' || this.phase === 'TRAINING') {
       if (this.event) {
         const e = this.event;
-        if (e.participants?.length && e.participants.every(id => e.holds[id] !== undefined && now - e.holds[id] >= 3000 * this.speed && e.holds[id] + 3000 * this.speed <= e.deadline)) {
+        if (!e.panel && e.participants?.length && e.participants.every(id => e.holds[id] !== undefined && now - e.holds[id] >= 3000 * this.speed && e.holds[id] + 3000 * this.speed <= e.deadline)) {
           if (e.spec.type === 'hold') this.resolveEvent(true);
           else if (!e.lookoutDone) { e.lookoutDone = true; this.record('lookout_completed', { eventId: e.id, participants: [...e.participants] }); }
         }
@@ -270,6 +294,7 @@ export class Game {
     const team = this.players.filter(p => !spec.route || p.route === spec.route);
     if (!team.length) {
       this.nextAt = this.now() + 2500 * this.speed;
+      this.deadline = Math.max(this.deadline, this.nextAt + 8000 * this.speed);
       this.progress.avoided++;
       this.record('encounter_avoided', { obstacleId: spec.id, title: spec.title, route: spec.route });
       this.addLog(`${spec.title}: route clear. Obstacle avoided.`);
@@ -277,12 +302,14 @@ export class Game {
     }
     const carrier = spec.gear && this.players.find(p => p.gear === spec.gear);
     const missingGear = Boolean(spec.gear && !carrier);
-    const candidates = this.players.filter(p => p.connected && p !== carrier);
+    const candidates = this.players.filter(p => p !== carrier);
     const pick = role => {
       if (!candidates.length) return null;
       const count = p => this.assignments.get(p.id) ?? 0;
-      const lowest = Math.min(...candidates.map(count));
-      const eligible = candidates.filter(p => count(p) === lowest);
+      const online = candidates.filter(p => p.connected);
+      const pool = online.length ? online : candidates;
+      const lowest = Math.min(...pool.map(count));
+      const eligible = pool.filter(p => count(p) === lowest);
       const fresh = eligible.filter(p => this.lastSecondary.get(p.id) !== role);
       const player = choose(fresh.length ? fresh : eligible);
       this.lastSecondary.set(player.id, role);
@@ -292,37 +319,41 @@ export class Game {
     const panel = spec.type !== 'hold' && !missingGear;
     const operator = panel ? (carrier ? this.assign(carrier) : pick('operator')) : null;
     const reader = panel ? pick('reader') : null;
-    const extra = panel && this.players.length >= 5 && ['radio', 'wire', 'sniper'].includes(spec.type);
-    const verifier = extra ? pick('verifier') : null;
-    const lookout = extra ? pick('lookout') : null;
     const escort = spec.final && team.some(p => p !== carrier && p.route === 'river');
-    const seconds = spec.type === 'documents' ? 22 : escort ? 19 : carrier?.route === 'road' ? 18 : 14;
+    const baseSeconds = spec.final && this.missionIndex === 1 ? 50 : 40;
+    const seconds = panel ? baseSeconds + (escort ? 5 : carrier?.route === 'road' ? 4 : 0) : 14;
     const windowMs = seconds * 1000 * this.speed;
     const event = {
-      id: randomUUID(), spec, operator, reader, verifier,
-      participants: spec.type === 'hold' ? team.map(p => this.assign(p)) : lookout ? [lookout] : [],
+      id: randomUUID(), spec, operator, reader, verifier: null,
+      participants: spec.type === 'hold' ? team.map(p => this.assign(p)) : [],
       holds: {}, lookoutDone: false, windowMs, deadline: this.now() + windowMs,
-      missingGear,
-      target: spec.type === 'wire' ? choose(COLORS) : spec.type === 'radio' ? randomInt(400, 501) : { x: randomInt(1, 10), y: randomInt(1, 10) },
-      pin: String(randomInt(100, 1000)), attempts: 0,
-      warning: choose(['NORTH', 'EAST', 'SOUTH', 'WEST']),
+      missingGear, attempts: 0,
     };
-    if (spec.type === 'documents') Object.assign(event, makeDocuments());
+    applyConditions(this, event);
+    if (panel) (instrument(event) ? setupPanel : setupPuzzle)(this, event);
     this.event = event;
     // A slow group still gets the full next panel and a moment to see its result.
     this.deadline = Math.max(this.deadline, event.deadline + (spec.final ? 0 : 8000 * this.speed));
-    this.record('encounter_started', { eventId: event.id, obstacleId: spec.id, title: spec.title, encounterType: spec.type, final: Boolean(spec.final), operator: event.operator, reader: event.reader, verifier: event.verifier ?? null, participants: [...event.participants], windowMs, missingGear: event.missingGear, alertBefore: this.alert });
+    const controls = !panel ? [] : instrument(event)
+      ? [event.panel.roles.power ?? event.panel.roles.antenna]
+      : [reader, ...event.participants];
+    this.record('encounter_started', { controls, eventId: event.id, obstacleId: spec.id, title: spec.title, encounterType: spec.type, final: Boolean(spec.final), operator: event.operator, reader: event.reader, verifier: event.verifier ?? null, participants: [...event.participants], cooperative: panel, windowMs: event.windowMs, missingGear: event.missingGear, alertBefore: this.alert });
     this.addLog(spec.title);
     if (event.missingGear && (spec.final || !this.players.some(p => p.gear === 'flare_gun' && !p.used))) this.resolveEvent(false, 'Required gear was left behind.', 'missing_gear');
     else if (spec.requiredRoute && carrier?.route !== spec.requiredRoute) this.resolveEvent(false, 'The charge carrier did not take the riverbed.', 'wrong_route');
   }
   act(id, data) {
+    try { return this.handleAction(id, data); }
+    finally { if (this.phase === 'NIGHT_ACTION' && !this.paused) updateAlert(this); }
+  }
+  handleAction(id, data) {
     this.requireActive();
     const p = this.players.find(p => p.id === id);
     requireThat(p?.connected, 'Reconnect before acting.');
     const training = this.phase === 'TRAINING';
     requireThat(training || this.phase === 'NIGHT_ACTION', 'No active field operation.');
     if (training) requireThat(!data.kind || ['submit', 'hold'].includes(data.kind), 'Use the radio practice controls.');
+    if (data.kind === 'specialty' || data.kind === 'aid') return specialtyAction(this, p, data);
     if (data.kind === 'vote') {
       voteCheckpoint(this, p, data);
       if (!this.checkpoint) this.nextAt = this.now() + 6000 * this.speed;
@@ -339,12 +370,13 @@ export class Game {
     const e = this.event;
     requireThat(e && data.eventId === e.id, 'That obstacle has already ended.');
     requireThat(this.now() < e.deadline, 'Too late. The obstacle window has closed.');
-    if (!training && data.kind !== 'hold') this.record('action_submitted', { playerId: id, eventId: e.id, kind: data.kind === 'flare' ? 'flare' : 'submission' });
     if (data.kind === 'flare') {
       requireThat(p.gear === 'flare_gun' && !p.used && !e.spec.final, 'The flare is unavailable for this obstacle.');
+      this.record('action_submitted', { playerId: id, eventId: e.id, kind: 'flare' });
+      e.flareId = id;
       p.used = true; this.credit(id, 'flare'); this.alert = Math.max(0, this.alert - 5); this.resolveEvent(true, 'Emergency flare deployed.', 'flare'); return;
     }
-    if (data.kind === 'hold') {
+    if (!e.panel && data.kind === 'hold') {
       requireThat(e.participants.includes(id), 'You are not assigned to this hold.');
       if (Boolean(data.down) !== (e.holds[id] !== undefined)) this.record('hold_changed', { playerId: id, eventId: e.id, down: Boolean(data.down) });
       if (data.down && e.holds[id] === undefined) e.holds[id] = this.now();
@@ -352,24 +384,32 @@ export class Game {
       return;
     }
     requireThat(!e.missingGear, 'Required equipment is missing. Ask the flare carrier for an emergency bypass.');
-    requireThat(id === e.operator, 'Relay your instructions to the assigned operator.');
-    if (e.participants.length && e.spec.type !== 'hold') requireThat(e.lookoutDone, 'Wait for your lookout to hold cover for 3 seconds.');
-    if (e.verifier) requireThat(String(data.pin) === e.pin, 'Verification code incorrect. Ask your second reader.');
-    let correct = false;
-    if (e.spec.type === 'wire' || e.spec.type === 'documents') correct = data.value === e.target;
-    if (e.spec.type === 'radio') correct = Number(data.value) === e.target;
-    if (e.spec.type === 'sniper') correct = Number(data.x) === e.target.x && Number(data.y) === e.target.y;
-    if (e.spec.type === 'interrupt') correct = data.value === e.warning;
     if (training) {
-      requireThat(correct, 'Incorrect. Ask your reader and try again.');
+      requireThat(id === e.operator, 'Relay your instructions to the assigned operator.');
+      if (e.participants.length) requireThat(e.lookoutDone, 'Wait for your lookout to hold cover for 3 seconds.');
+      if (e.verifier) requireThat(String(data.pin) === e.pin, 'Verification code incorrect. Ask your second reader.');
+      requireThat(Number(data.value) === e.target, 'Incorrect. Ask your reader and try again.');
       return this.finishTraining('completed');
     }
+    requireThat(e.panel, 'You are not assigned to this hold.');
+    const correct = (instrument(e) ? panelAction : puzzleAction)(this, e, p, data);
+    if (correct === undefined) {
+      this.record('panel_assisted', { playerId: id, eventId: e.id, kind: data.kind });
+      return;
+    }
+    this.record('action_submitted', { playerId: id, eventId: e.id, kind: 'submission' });
     this.record('answer_checked', { playerId: id, eventId: e.id, correct });
     if (correct) {
       if (this.mission.id === 'iron_viaduct' && e.spec.final && e.spec.type === 'wire') this.startDetonation(e);
       else this.resolveEvent(true);
     } else {
-      e.attempts++; this.alert = Math.min(100, this.alert + 5);
+      e.attempts++;
+      if (e.attempts === 1 && p.route === 'ridge' && e.spec.gear) {
+        this.record('ridge_cover', { eventId: e.id, playerId: id });
+        this.addLog(`${p.name} caught the mistake under cover.`);
+        throw new Error('Incorrect. Ridge cover prevented +5 alert. Two attempts left.');
+      }
+      this.alert = Math.min(100, this.alert + 5);
       if (e.attempts >= 3) this.resolveEvent(false, 'Three incorrect attempts.', 'incorrect_attempts');
       else throw new Error(`Incorrect. ${3 - e.attempts} attempts left. Ask your reader!`);
     }
@@ -378,7 +418,7 @@ export class Game {
     const deadline = this.now() + 14000 * this.speed;
     this.deadline = Math.max(this.deadline, deadline);
     this.event = {
-      id: wire.id, objectiveId: wire.spec.id, stage: 'detonation', deadline, attempts: wire.attempts,
+      id: wire.id, objectiveId: wire.spec.id, stage: 'detonation', deadline, windowMs: 14000 * this.speed, attempts: wire.attempts,
       spec: { ...wire.spec, id: 'detonation', type: 'hold', title: 'CHARGE ARMED', prompt: 'Everyone hold together to detonate the charges!' },
       operator: null, reader: null, verifier: null, participants: this.players.map(p => this.assign(p)), holds: {}, lookoutDone: false,
     };
@@ -401,7 +441,7 @@ export class Game {
       this.credit(e.operator, 'operator');
       this.credit(e.reader, 'reader');
       this.credit(e.verifier, 'verifier');
-      e.participants.forEach(id => this.credit(id, e.stage ?? 'hold'));
+      e.participants.forEach(id => this.credit(id, e.stage ?? (e.panel ? 'teamwork' : 'hold')));
     }
     const previousAlert = this.alert;
     let woundedPlayerId = null;
@@ -416,7 +456,7 @@ export class Game {
     this.record('encounter_resolved', { eventId: e.id, obstacleId, remainingMs: Math.max(0, Math.round((e.deadline - this.now()) / this.speed)), success, cause, reason: reason || (success ? 'Completed.' : 'Action window expired.'), attempts: e.attempts, alertAfter: this.alert, woundedPlayerId });
     const at = this.now();
     this.lastEncounterResult = {
-      id: e.id, title: e.spec.title, success,
+      id: e.id, title: e.spec.title, success, actorId: e.flareId ?? e.operator,
       ...(e.spec.final && { final: true }),
       ...(!success && { alertPenalty: this.alert - previousAlert, woundedPlayerId }),
       reason: reason || (success ? '' : cause === 'phase_ended' ? 'Night phase ended.' : 'Time ran out.'), at,
@@ -427,11 +467,13 @@ export class Game {
     this.outcomes.push({ mission: this.missionIndex, id: obstacleId, success });
     const rest = e.spec.final ? 6 : !success ? 7 : this.missionIndex ? 4 : 6;
     this.nextAt = at + rest * 1000 * this.speed;
-    if (e.spec.final) this.deadline = Math.min(this.deadline, this.nextAt);
+    if (e.spec.final) this.deadline = this.nextAt;
+    else this.deadline = Math.max(this.deadline, this.nextAt + 8000 * this.speed);
     this.event = null;
   }
   commendations() {
     const awards = {
+      teamwork: ['Field Partner', 'helped solve a squad puzzle'],
       diversion: ['Decoy', 'drew the patrol away'],
       medkit: ['Field Medic', 'treated wounded comrades'],
       flare: ['Signal Fire', 'bypassed obstacles with a flare'],
@@ -444,7 +486,7 @@ export class Game {
     return this.players.map(p => {
       const [role, count] = Object.entries(this.credits.get(p.id) ?? {}).sort((a, b) => b[1] - a[1])[0] ?? [];
       if (!role) return { playerId: p.id, title: 'Reserve Comrade', description: 'Stood with the squad through the campaign.' };
-      const [title, action] = awards[role];
+      const [title, action] = awards[role] ?? awards.teamwork;
       return { playerId: p.id, title, description: `${p.name} ${action} ${count} time${count === 1 ? '' : 's'}.` };
     });
   }
@@ -465,16 +507,17 @@ export class Game {
     const p = this.players.find(p => p.id === playerId);
     const e = this.event;
     let assignment = null;
-    if (p && e) {
+    if (p && e?.panel) {
+      const role = e.operator === p.id ? 'operator' : e.reader === p.id ? 'reader' : e.participants.includes(p.id) ? 'partner' : 'support';
+      assignment = { role };
+    } else if (p && e) {
       assignment = { role: 'support', instruction: 'Listen to your squad. Relay instructions aloud and watch the shared screen.' };
       if (e.reader === p.id) {
-        assignment = { role: 'reader', instruction: e.spec.type === 'wire' ? `Cut the ${String(e.target).toUpperCase()} wire, then ${e.spec.final ? 'arm the detonator' : 'disable the alarm'}.` : e.spec.type === 'radio' ? `Tune to ${(e.target / 10).toFixed(1)} MHz.` : e.spec.type === 'sniper' ? `Windage ${e.target.x}. Elevation ${e.target.y}.` : `Enemy approach: ${e.warning}. Tell the signal operator now!` };
+        assignment = { role: 'reader', instruction: `Tune to ${(e.target / 10).toFixed(1)} MHz.` };
       }
       if (e.verifier === p.id) assignment = { role: 'verifier', instruction: `Second authentication code: ${e.pin}. Read this to the operator.` };
       if (e.operator === p.id) assignment = { role: 'operator', instruction: `Your ${e.spec.type === 'interrupt' ? 'signal panel' : GEAR.find(g => g.id === e.spec.gear)?.name || 'panel'} is live. Ask your reader for instructions.`, needsPin: Boolean(e.verifier) };
       if (e.participants.includes(p.id)) assignment = { role: 'hold', instruction: e.stage === 'detonation' ? e.spec.prompt : e.spec.type === 'hold' ? 'Take cover! Everyone on your route must hold together.' : `You are the lookout. Hold cover for ${3000 * this.speed / 1000} seconds so the operator can work.` };
-      if (e.spec.type === 'documents' && e.reader === p.id) assignment = { role: 'reader', instruction: '', target: e.target };
-      if (e.spec.type === 'documents' && e.operator === p.id) assignment.instruction = '';
       if (e.missingGear) assignment = { role: 'support', instruction: 'Required equipment is missing. Flare carrier: deploy your emergency flare before time runs out!' };
     }
     const realNow = this.now();
@@ -487,9 +530,10 @@ export class Game {
       hostConnected: this.hostConnected, alert: this.alert, gearPool: this.gearPool,
       players: this.players.map(({ token, clues, ...safe }) => safe),
       me: p ? { ...this.players.map(({ token, ...safe }) => safe).find(x => x.id === p.id), assignment } : null,
+      specialties: specialtyView(this, p), conditions: conditionView(this, p),
       checkpoint: this.checkpoint ? checkpointView(this, p) : null, checkpointResult: this.checkpointResult,
       diversion: this.diversion ? diversionView(this, p) : null, diversionResult: this.diversionResult,
-      event: e ? { id: e.id, windowMs: e.windowMs, ...(e.options && p?.id === e.operator && { options: e.options }), stage: e.stage ?? null, type: e.spec.type, title: e.spec.title, prompt: e.missingGear ? 'Required equipment missing. Deploy an emergency flare!' : e.spec.prompt, final: Boolean(e.spec.final), deadline: e.deadline, operator: e.operator, reader: e.reader, verifier: e.verifier, participants: e.participants, holds: Object.keys(e.holds), holdStartedAt: { ...e.holds }, missingGear: Boolean(e.missingGear), lookoutDone: e.lookoutDone, attempts: e.attempts } : null,
+      event: e ? { id: e.id, windowMs: e.windowMs, ...(e.panel && { panel: (instrument(e) ? panelView : puzzleView)(this, e, p) }), stage: e.stage ?? null, type: e.spec.type, title: e.spec.title, prompt: e.missingGear ? 'Required equipment missing. Deploy an emergency flare!' : e.spec.prompt, final: Boolean(e.spec.final), deadline: e.deadline, operator: e.operator, reader: e.reader, verifier: e.verifier, participants: e.participants, holds: Object.keys(e.holds), holdStartedAt: { ...e.holds }, missingGear: Boolean(e.missingGear), lookoutDone: e.lookoutDone, attempts: e.attempts } : null,
       lastEncounterResult: this.lastEncounterResult,
       log: this.log, results: this.results, commendations: this.results[1]?.commendations ?? [],
     };

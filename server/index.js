@@ -1,4 +1,5 @@
 import express from 'express';
+import { chooseSpecialty } from './specialties.js';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { networkInterfaces } from 'node:os';
@@ -107,10 +108,13 @@ io.on('connection', socket => {
     if (token !== undefined && !game.players.some(p => p.token === token)) throw new Error('Player session expired. Join the operation again.');
     if (socket.data.code) detach(socket);
     const player = game.join(name, token, portrait);
-    if (game.event?.holds) delete game.event.holds[player.id];
     for (const other of io.sockets.sockets.values()) if (other.id !== socket.id && other.data.playerId === player.id) { other.emit('superseded'); other.data = {}; }
     socket.data = { code: game.code, playerId: player.id };
     return { code: game.code, token: player.token, playerId: player.id };
+  });
+  on('specialty', data => {
+    const game = roomFor(socket);
+    chooseSpecialty(game, game.players.find(p => p.id === socket.data.playerId), data);
   });
   on('ready', ({ ready }) => {
     const game = roomFor(socket);

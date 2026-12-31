@@ -71,7 +71,8 @@ async function operation(t) {
 }
 
 test('host controls training and pause; phones can unlock and take over without inheriting holds', { timeout: 15000 }, async t => {
-  const { host, phones: [phone], client, advance } = await operation(t);
+  const { host, phones, client, advance } = await operation(t);
+  const [phone] = phones;
   for (const action of ['train', 'finishTraining', 'pause', 'resume', 'rematch']) {
     assert.match((await send(phone, action)).error, /Only the host/);
   }
@@ -96,7 +97,17 @@ test('host controls training and pause; phones can unlock and take over without 
   await command(phone, 'plan', { route: 'road', gear: 'captured_radio', lock: true });
   await advance();
   await advance(host.state.serverNow + 10000); // Radio encounter, then searchlights after it times out.
-  await advance(host.state.event.deadline);
+  const { id: eventId, panel, deadline } = host.state.event;
+  assert.deepEqual(panel, { roles: panel.roles, ready: false });
+  assert.equal(panel.roles.operator, phone.session.playerId);
+  const byRole = role => phones.find(p => p.session.playerId === panel.roles[role]);
+  const reader = byRole('reader');
+  await until(reader, state => state.event?.id === eventId);
+  const { bearing } = reader.state.event.panel.clue;
+  await command(byRole('antenna'), 'act', { kind: 'align', eventId, bearing });
+  await until(host, state => state.event?.panel.ready);
+  assert.equal(host.state.event.panel.dial, undefined);
+  await advance(deadline);
   assert.equal(host.state.event, null);
   await advance(host.state.serverNow + 7000);
   assert.equal(host.state.event.type, 'hold');

@@ -13,6 +13,11 @@ import { PlaytestPanel } from './PlaytestPanel.jsx';
 import './command.css';
 import { OperationOverview } from './OperationOverview.jsx';
 import './language.css';
+import { Mixer } from './Mixer.jsx';
+import { PanelTV } from './Panels.jsx';
+import { PuzzleTV } from './FieldPuzzles.jsx';
+import { AlertStatus } from './Specialties.jsx';
+import { Conditions } from './Conditions.jsx';
 import { LanguagePicker, LanguageProvider, useI18n } from './i18n.jsx';
 import { PORTRAIT_COUNT } from '../shared/portraits.js';
 import { createTvAudio } from './tv-audio.js';
@@ -214,6 +219,7 @@ function App() {
               {t("ROOM /")} <b>{game.code}</b>
             </span>
           )}
+          {!isPhone && <Mixer />}
           {!isPhone && <button
             className="icon-button"
             onClick={toggleSound}
@@ -665,13 +671,7 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                         <Label>{t("WHAT’S AT STAKE")}</Label>
                         <p>{t(game.mission.stakes)}</p>
                       </div>
-                      {game.missionIndex === 1 && (
-                        <div className={`campaign-bonus ${game.results[0]?.success ? 'good' : 'bad'}`}>
-                          {t(game.results[0]?.success
-                            ? '✓ Stolen supplies: obstacle penalties reduced by 5.'
-                            : '⚠ Garrison alerted: starting alert +25.')}
-                        </div>
-                      )}
+                      <Conditions game={game} />
                       <div className="field-note">
                         {t("Intel arrives on your phones at daybreak. Read it aloud. Agree on routes and carry different gear.")}
                       </div>
@@ -711,6 +711,7 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                       <div className="alert-bar">
                         <div style={{ width: `${game.alert}%` }} />
                       </div>
+                      <AlertStatus game={game} now={now} />
                       {game.checkpoint ? <Checkpoint game={game} now={now} /> : game.event ? (
                         <LiveEvent game={game} now={now} />
                       ) : game.checkpointResult && game.completedSteps === 2 ? (
@@ -760,13 +761,13 @@ function LiveEvent({ game, now }) {
     <Clock deadline={e.deadline} now={now} compact />
     <Label><span className="live-dot" /> {game.phase === 'TRAINING' ? t('PRACTICE / RADIO CONTACT') : hold ? t('{count} / {total} HOLDING', { count: e.holds.length, total: e.participants.length }) : t('OBSTACLE IN PROGRESS')}</Label>
     <h2>{t(e.title)}</h2><div className="fuse" /><p>{t(e.prompt)}</p>
-    <div className="event-assignments">
+    {e.panel ? (['wire', 'radio'].includes(e.type) ? <PanelTV game={game} now={now} /> : <PuzzleTV game={game} now={now} />) : <div className="event-assignments">
       {roles.filter(([id]) => id).map(([id,label]) => {
         const player = game.players.find(p => p.id === id);
         return <div key={id} className={e.holds.includes(id) ? 'holding' : ''}><Label>{t(label)}</Label><strong>{player.name}{!player.connected && ` · ${t('Offline')}`}</strong></div>;
       })}
       {!e.operator && !hold && flare && <strong>{t('Emergency flare: {name}', { name: flare.name })}</strong>}
-    </div>
+    </div>}
     {hold && <p>{t('Keep holding together for {seconds:number} seconds. Wait for the all-clear.', { seconds: 3 * game.speed })}</p>}
   </div>;
 }

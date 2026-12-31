@@ -44,7 +44,6 @@
   max-height: none;
   height: 0;
 }
-.tactical-map.survey.finale > svg { overflow: hidden; height: auto; min-height: 0; max-height: none; }
 .survey .survey-notes, .survey .scale text, .survey .compass text, .survey .camp-marker text {
   font: 600 14px var(--mono);
   letter-spacing: 1px;
@@ -98,12 +97,12 @@
   100% { transform: translate(45px, -25px); opacity: 0; }
 }
 .iron-crossing { animation: iron-cross 3.5s linear both; }
-.iron-left, .iron-right, .iron-pier { animation: iron-fall 1.65s .68s cubic-bezier(.55,0,.9,.6) both; }
+.finale.success :is(.iron-left, .iron-right, .iron-pier) { animation: iron-fall 1.65s .68s cubic-bezier(.55,0,.9,.6) both; }
 .iron-left { --tilt: 58deg; }
 .iron-right { --tilt: -58deg; transform-origin: 150px 0; }
 .iron-flash { animation: iron-light .68s .48s ease-out both; }
 .iron-smoke { animation: iron-rise 2.25s ease-out both; }
-@keyframes iron-cross { from { transform: translateX(-40px); } to { transform: translateX(940px); } }
+@keyframes iron-cross { from { transform: translateX(0); } to { transform: translateX(760px); } }
 @keyframes iron-fall {
   65% { transform: rotate(var(--tilt, 0deg)) translateY(14px); }
   100% { transform: translateY(180px) rotate(var(--tilt, 0deg)); opacity: 0; }
@@ -120,7 +119,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .tactical-map.survey * { animation: none !important; }
-  .survey .iron-crossing { transform: translateX(460px); }
+  .survey .iron-crossing { transform: translateX(290px); }
   .survey.success :is(.iron-left,.iron-right,.iron-pier,.iron-flash) { display: none; }
   .survey.success .iron-smoke { opacity: .55; transform: translateY(-65px); }
 }
