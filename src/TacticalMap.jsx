@@ -1,5 +1,5 @@
 import React, { memo, useId } from 'react';
-import { MISSIONS, PHASE_SECONDS } from '../shared/content.js';
+import { MISSIONS } from '../shared/content.js';
 import { recentEncounterResult } from './FieldDisplay.jsx';
 import { Die } from './Art.jsx';
 import { useI18n } from './i18n.jsx';
@@ -222,8 +222,7 @@ export function TacticalMap({ game, preview = false, now, ending }) {
   const clock = game?.paused ? game.serverNow : now ?? game?.serverNow;
   const event = night ? game.event : null;
   const flare = night && recentEncounterResult(game, clock)?.reason === 'Emergency flare deployed.';
-  const elapsed = night ? clock - (game.phaseStartedAt ?? clock) : 0;
-  const progress = Math.min(1, Math.max(0, elapsed / (PHASE_SECONDS.NIGHT_ACTION * 1000 * (game?.speed ?? 1))));
+  const progress = night ? (game.completedSteps + (event ? 1 : 0)) / game.totalSteps : 0;
   const markers = counters(game?.players ?? [], sheet, progress);
   const active = new Set([event?.operator,event?.reader,event?.verifier,...(event?.participants ?? [])]);
   return <div className={`tactical-map survey ${night ? 'night' : ''} ${preview ? 'preview-map' : ''} ${game?.paused ? 'survey-paused' : ''}`}>

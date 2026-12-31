@@ -37,6 +37,27 @@ function solve(game, advance) {
   game.act(e.operator, data);
 }
 
+test('route bonuses follow the carrier, with a real cost for escorting the charge', () => {
+  for (const escort of [false, true]) {
+    const { game, advance } = squad();
+    game.start(); game.advance(); loadout(game, advance);
+    const panel = id => game.mission.obstacles.find(o => o.id === id);
+    const radio = game.players.find(p => p.gear === 'captured_radio');
+    radio.route = 'road';
+    game.createEvent(panel('radio'));
+    assert.equal(game.event.windowMs, 18000);
+    solve(game, advance);
+    assert.equal(game.nextAt - game.now(), 6000);
+    radio.route = escort ? 'river' : 'ridge';
+    game.createEvent(panel('sniper'));
+    game.resolveEvent(false);
+    assert.equal(game.alert, panel('sniper').penalty + (escort ? 5 : 0));
+    assert.equal(game.nextAt - game.now(), 7000);
+    game.createEvent(panel('objective'));
+    assert.equal(game.event.windowMs, escort ? 19000 : 14000);
+  }
+});
+
 for (const n of [4, 5, 6]) {
   test(`${n} players: balanced private intel and complete winning two-mission campaign`, () => {
     const { game, advance } = squad(n);
@@ -49,13 +70,30 @@ for (const n of [4, 5, 6]) {
       assert.equal(game.phase, 'DAY_PLANNING');
       loadout(game, advance);
       for (const spec of MISSIONS[mission].obstacles) {
-        advance(game.startedAt + spec.at * 1000 - game.now());
+        if (game.diversion) advance(game.diversion.deadline - game.now());
+        if (!game.event) advance(game.nextAt - game.now());
+        if (game.checkpoint) {
+          for (const p of game.players) game.act(p.id, { kind: 'vote', checkpointId: game.checkpoint.id, choice: 'detour' });
+          advance(game.nextAt - game.now());
+        }
         assert.equal(game.event.spec.id, spec.id);
         if (n >= 5 && ['wire', 'radio', 'sniper'].includes(spec.type)) {
           assert.ok(game.event.verifier);
           assert.equal(game.event.participants.length, 1);
         }
         const { id } = game.event;
+        if (spec.type === 'documents') {
+          const { reader, operator, target } = game.event;
+          const options = game.snapshot(operator).event.options;
+          assert.equal(new Set(options).size, 4);
+          assert.ok(options.includes(target));
+          assert.equal(game.snapshot().event.options, undefined);
+          for (const p of game.players) {
+            const view = game.snapshot(p.id);
+            assert.equal(view.me.assignment.target, p.id === reader ? target : undefined);
+            assert.equal(Boolean(view.event.options), p.id === operator);
+          }
+        }
         solve(game, advance);
         if (mission === 1 && spec.final) {
           assert.equal(game.event.id, id);
@@ -73,7 +111,7 @@ for (const n of [4, 5, 6]) {
       assert.equal(game.phase, 'DEBRIEF');
       assert.equal(game.results[mission].success, true);
       assert.equal(game.results[mission].wounded, 0);
-      assert.equal(game.results[mission].alert, 0);
+      assert.equal(game.results[mission].alert, mission ? 5 : 0);
       if (mission === 0) { advance(45000); assert.equal(game.missionIndex, 1); }
     }
     assert.equal(game.deadline, null);
@@ -158,7 +196,7 @@ test('host and phone snapshots show the latest encounter success until the next 
   assert.equal(game.snapshot().event, null);
   assert.deepEqual(game.snapshot().lastEncounterResult, result);
   assert.deepEqual(game.snapshot(operator).lastEncounterResult, result);
-  advance((second.at - first.at) * 1000);
+  advance(game.nextAt - game.now());
   assert.ok(game.snapshot().event);
   assert.deepEqual(game.snapshot().lastEncounterResult, result);
   solve(game, advance);
@@ -183,7 +221,7 @@ test('encounter timeout and night end expose distinct feedback without changing 
   });
   assert.deepEqual(game.log[0], { text: `FAILED · ${first.title}`, at: timedOut.deadline });
 
-  advance(game.startedAt + second.at * 1000 - game.now());
+  advance(game.nextAt - game.now());
   const interrupted = game.event;
   game.advance();
   assert.equal(game.phase, 'DEBRIEF');

@@ -2,11 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseLocale, makeTranslator } from '../src/translate.js';
 import main from '../src/locales/main.js';
-import controller from '../src/locales/controller.js';
-import reports from '../src/locales/reports.js';
-import content from '../src/locales/content.js';
-
-const catalogs = [main, controller, reports, content];
+import catalogs from '../src/locales/index.js';
 
 test('saved language takes precedence, then the first supported browser language', () => {
   assert.equal(chooseLocale('bs', ['es-MX']), 'bs');

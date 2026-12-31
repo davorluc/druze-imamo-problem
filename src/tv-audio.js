@@ -11,6 +11,7 @@ export function tvCue(previous, next) {
   if (previous.phase === 'TRAINING' && next.phase === 'OVERVIEW') {
     return next.trainingResult === 'completed' ? 'clear' : null;
   }
+  if (next.checkpoint && next.checkpoint.id !== previous.checkpoint?.id) return 'radio';
   return next.event && next.event.id !== previous.event?.id ? 'radio' : null;
 }
 

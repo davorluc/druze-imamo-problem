@@ -1,9 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { chooseLocale, languages, makeTranslator } from './translate.js';
-import main from './locales/main.js';
-import content from './locales/content.js';
-import reports from './locales/reports.js';
-import controller from './locales/controller.js';
+import catalogs from './locales/index.js';
 
 const LanguageContext = createContext(null);
 export const useI18n = () => useContext(LanguageContext);
@@ -16,7 +13,7 @@ export function LanguageProvider({ children }) {
     try { saved = localStorage.getItem(key); } catch { /* storage disabled */ }
     return chooseLocale(saved, navigator.languages || [navigator.language]);
   });
-  const t = useMemo(() => makeTranslator(locale, main, content, reports, controller), [locale]);
+  const t = useMemo(() => makeTranslator(locale, ...catalogs), [locale]);
   useEffect(() => {
     document.documentElement.lang = locale;
     document.title = `Druže, imamo problem — ${t('Resistance operations')}`;

@@ -17,13 +17,15 @@ function participation(id, events, end, blocked) {
   const assigned = new Set();
   let night = null, paused = false, connected = false, stage = null;
   let missedAssignments = 0, withoutInput = 0, submissions = 0, holdPresses = 0, medkits = 0;
+  let volunteering = false, checkpoint = false, diversionClaims = 0;
   let longestInactiveMs = 0, longestInactiveNight = null;
   function advance(at) {
     if (!night || paused) return;
     night.elapsed += Math.max(0, at - night.at);
     night.at = at;
-    if (stage && connected) {
-      stage.reached = true;
+    // A social window can outlive the panel it overlaps. Advance the clock only once.
+    if (connected && (stage || volunteering || checkpoint)) {
+      if (stage) stage.reached = true;
       night.lastActive = night.elapsed;
     }
     const gap = night.elapsed - night.lastActive;
@@ -44,6 +46,7 @@ function participation(id, events, end, blocked) {
     if (e.type === 'phase_entered') {
       night = e.phase === 'NIGHT_ACTION' ? { missionIndex: e.missionIndex, at: e.at, elapsed: 0, lastActive: 0 } : null;
       stage = null;
+      volunteering = checkpoint = false;
       paused = false;
     }
     if (e.playerId === id) {
@@ -69,7 +72,14 @@ function participation(id, events, end, blocked) {
       }
     }
     if (e.type === 'encounter_resolved') finishStage();
+    if (e.type === 'diversion_resolved') volunteering = false;
+    if (e.type === 'checkpoint_started') checkpoint = true;
+    if (e.type === 'checkpoint_resolved') checkpoint = false;
     if (e.playerId !== id) continue;
+    if (e.type === 'diversion_claimed') {
+      volunteering = true;
+      diversionClaims++;
+    }
     if (e.type === 'medkit_used') medkits++;
     if (e.type === 'action_submitted' && e.eventId) {
       submissions++;
@@ -82,7 +92,7 @@ function participation(id, events, end, blocked) {
   }
   advance(end);
   return { encounters: assigned.size, roles, missedAssignments, withoutInput, submissions, holdPresses, medkits,
-    longestInactiveMs, longestInactiveNight };
+    diversionClaims, longestInactiveMs, longestInactiveNight };
 }
 
 // Deliberately accepts only explicit engine events, never raw socket payloads or snapshots.
@@ -173,6 +183,8 @@ export class Playtest {
         failures: encounters.filter(e => e.outcome === 'failure').length,
         timeouts: encounters.filter(e => e.cause === 'timeout' || e.cause === 'phase_ended').length,
         avoided: events.filter(e => e.type === 'encounter_avoided').length,
+        diversionClaims: players.reduce((n, p) => n + p.participation.diversionClaims, 0),
+        checkpointVotes: events.filter(e => e.type === 'checkpoint_resolved').reduce((n, e) => n + e.voted, 0),
         incorrectAnswers: encounters.reduce((n, e) => n + e.incorrectAnswers, 0),
         rejectedCommands: events.filter(e => e.type === 'command_rejected' && e.phase !== 'TRAINING').length,
         disconnects: players.reduce((n, p) => n + p.disconnects, 0),
@@ -185,7 +197,8 @@ export class Playtest {
       definitions: {
         times: 'Event timestamps are Unix milliseconds; durations are real wall-clock milliseconds, not speed-adjusted. Gameplay duration excludes the lobby and ends at final mission resolution.',
         participation: 'Night roles count assignments, not confirmed communication. Each encounter counts once per assigned player, even when the finale adds a squad hold. Missed means offline throughout a finished assignment; without input means online but no operator submission or hold press where expected. Neither implies fault.',
-        inactivity: 'Longest inactive stretch is time without a connected assignment, including night edges. Offsets start at nightfall; pauses, training and time between nights are excluded. Support actions are counted separately.',
+        social: 'Diversion claims and checkpoint votes are separate from panel assignments and submissions. Votes count only at checkpoint resolution, as a squad total without individual ballots.',
+        inactivity: 'Longest inactive stretch is time without a connected assignment, including night edges. The whole squad is active during a checkpoint and the volunteer from claim until diversion resolution. Overlaps count once. Offsets start at nightfall; pauses, training and time between nights are excluded.',
         submissions: 'Encounter submissions count operator submissions and flare actions; holds are separate and medkit treatments are standalone support events. Incorrect authentication and other rejected actions are counted as rejected commands, not incorrect answers.',
         privacy: 'Contains player codenames and internal player IDs, but no tokens, IP addresses, private clues, randomized answers, PINs, or submitted answer values. Observer notes are free text: do not enter sensitive information.',
         limitations: 'Server-observed events only: cannot measure actual speech, reading, screen visibility, or diagnose why a player struggled. Interrupted sessions do not imply game failure. If retention.dropped > 0, metrics cover retained events only; the disk JSONL continues recording beyond the in-memory limit.',

@@ -1,0 +1,23 @@
+.field-controller .document-orders p { overflow-wrap: anywhere; }
+.stamp-paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 5px;
+  color: #792e26;
+  background: linear-gradient(115deg, #e1d5b2, #f5ebce 55%, #dfd1aa);
+  border: 2px solid #a29676;
+  box-shadow: inset 0 0 0 2px #f8efd4, 0 3px 4px #0005;
+}
+.stamp-paper svg { display: block; width: 100%; transform: rotate(-5deg); }
+.stamp-target { width: min(100%, 36dvh, 250px); margin: 16px auto; padding: 12px; }
+.stamp-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 330px;
+  margin: 0 auto;
+}
+.stamp-choices svg { max-width: clamp(80px, 18dvh, 140px); }
+.stamp-choices button:focus-visible { outline: 3px solid #ffca68; outline-offset: 2px; }
+.stamp-choices button:enabled:active { background: #ffda84; }

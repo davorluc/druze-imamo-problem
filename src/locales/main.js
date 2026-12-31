@@ -1,5 +1,11 @@
 // English source, German, Spanish, Bosnian.
 const rows = [
+  ['FIELD PROGRESS', 'FORTSCHRITT', 'AVANCE', 'NAPREDAK'],
+  ['Searchlights · gear +4s', 'Scheinwerfer · Ausrüstung +4s', 'Focos · equipo +4s', 'Reflektori · oprema +4s'],
+  ['Escort · wiring +5s', 'Eskorte · Zünder +5s', 'Escolta · cables +5s', 'Pratnja · spajanje +5s'],
+  ['Road: extra time for your gear, but hold together under searchlights. River: send an escort with the charge for extra wiring time, but a failed sniper shot costs 5 more alert.', 'Straße: mehr Zeit für deine Ausrüstung, aber bei Scheinwerfern gemeinsam in Deckung gehen. Fluss: Begleitschutz gibt mehr Zeit am Zünder, doch ein gescheiterter Scharfschützeneinsatz kostet 5 Alarm mehr.', 'Carretera: más tiempo para usar tu equipo, pero debéis cubriros juntos bajo los focos. Río: escoltar la carga da más tiempo para los cables, pero si falla el francotirador la alerta sube 5 más.', 'Cesta: više vremena za opremu, ali se zajedno sakrijte od reflektora. Rijeka: pratnja uz eksploziv daje više vremena za spajanje, ali neuspjeh snajperiste podiže uzbunu za još 5.'],
+  ['Decoy', 'Lockvogel', 'Señuelo', 'Mamac'],
+  ['{name} drew the patrol away {count} time.', '{name}: Patrouille abgelenkt ({count}×).', '{name} distrajo a la patrulla {count} vez.', '{name}: odvraćanje pažnje patrole ({count}×).'],
   ['Language', 'Sprache', 'Idioma', 'Jezik'],
   ['Resistance operations', 'Widerstandsoperationen', 'Operaciones de la resistencia', 'Operacije otpora'],
   ['RESISTANCE OPERATIONS', 'WIDERSTANDSOPERATIONEN', 'OPERACIONES DE LA RESISTENCIA', 'OPERACIJE OTPORA'],

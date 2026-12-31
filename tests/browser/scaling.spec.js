@@ -64,11 +64,10 @@ test('six phones cooperate on a calibration with a second reader and lookout',as
   for(const p of phones) { await expect(p.getByRole('alert')).toHaveCount(0);expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy(); }
   expect(errors).toEqual([]);
   await expect(host.locator('.field-strip .squad-status')).toBeInViewport({ratio:1});
-  await host.screenshot({path:info.outputPath('six-player-night.png'),fullPage:true});
-  await expect(op.locator('.phone-idle')).toBeVisible();
+  // The next obstacle now replaces the result directly in quick drill.
   await expect(host.locator('.live-event')).toContainText('COURTYARD ALARM');
   await expect(host.locator('.field-strip .squad-status')).toBeInViewport({ratio:1});
-  await host.screenshot({path:info.outputPath('six-player-live.png')});
+  // Keep the short failure feedback window free of screenshot overhead.
   for(const screen of [host,op]) {
     const result=screen.locator('.encounter-result.failed');
     await expect(result).toContainText('COURTYARD ALARM');

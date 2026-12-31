@@ -4,6 +4,7 @@ import { Label, Clock } from './FieldDisplay.jsx';
 import { Medal } from './Art.jsx';
 import { useI18n } from './i18n.jsx';
 import './debrief.css';
+import './stories.css';
 
 function FieldPrint({ final, success }) {
   const hatch = React.useId();
@@ -75,6 +76,46 @@ function commendationText(description, name, t, number) {
   return t(`{name} ${action} {count} ${unit}.`, { name, count: number.format(Number(count)) });
 }
 
+const distinctions = {
+  hero: ['Diversion hero', '{name} pulled off the diversion.'],
+  flare: ['Flare rescue', '{name} fired a flare to get the squad past the obstacle.'],
+  medic: ['First aid', '{name} treated {target} in the field.'],
+  recovery: ['Second wind', '{name} tried again and got the answer right.'],
+  detonation: ['In unison', 'The whole squad held together to fire the charges.'],
+  hold: ['Under cover', 'The road team took cover together as the searchlight swept past.'],
+  wire: ['Steady nerves', '{name} cut the right wire.'],
+  lookout: ['On watch', '{name} kept watch while the panel was in play.'],
+  panel: ['At the controls', '{name} entered the right answer.'],
+};
+
+function FieldStories({ game, story, phone }) {
+  const { t } = useI18n();
+  const me = phone ? game.me?.id : null;
+  const personal = item => me && (item.playerId === me || item.targetId === me);
+  const priority = Object.keys(distinctions);
+  const rank = item => (personal(item) ? -priority.length : 0) + (item.lastSecond ? 0 : priority.indexOf(item.kind));
+  const picks = [];
+  for (const item of [...story].sort((a, b) => rank(a) - rank(b))) {
+    if (picks.some(p => p.playerId === item.playerId || p.kind === item.kind)) continue;
+    picks.push(item);
+    if (picks.length === (phone ? 2 : 3)) break;
+  }
+  const nameOf = id => game.players.find(p => p.id === id)?.name;
+  return (
+    <div className="field-stories">
+      {picks.map(item => {
+        const [title, text] = distinctions[item.kind];
+        const obstacle = MISSIONS[game.missionIndex].obstacles.find(o => o.id === item.obstacleId);
+        return <article key={item.kind}>
+          <Label>{personal(item) && '★ '}{obstacle ? t(obstacle.title) : t('FIELD DISPATCH')}</Label>
+          <h3>{t(item.lastSecond ? 'At the last second' : title)}</h3>
+          <p>{t(text, { name: nameOf(item.playerId), target: nameOf(item.targetId) })}</p>
+        </article>;
+      })}
+    </div>
+  );
+}
+
 export function Debrief({ game, now, leave, request, phone = false }) {
   const { t, locale } = useI18n();
   const number = new Intl.NumberFormat(locale);
@@ -130,9 +171,12 @@ export function Debrief({ game, now, leave, request, phone = false }) {
             <p className="result-reason">{t(reason)}</p>
           </div>
         </div>
+        {!!result.story?.length && <FieldStories game={game} story={result.story} phone={phone} />}
         <div className="dispatch-rule"><b className={`outcome-stamp ${result.success ? 'secured' : ''}`}>{t(result.success ? 'MISSION SUCCESS' : 'MISSION FAILED')}</b></div>
         <div className="score-grid">
-          <div><strong>{number.format(result.score)}</strong><Label>{t('MISSION SCORE')}</Label></div>
+          <div><strong>{number.format(result.score)}</strong><Label>{t('MISSION SCORE')}</Label>
+            {result.bonus > 0 && <small className="hero-bonus">{t('Includes +{points} for the diversion', { points: number.format(result.bonus) })}</small>}
+          </div>
           <div><strong>{number.format(result.cleared)}/{number.format(result.total)}</strong><Label>{t('OBSTACLES CLEARED')}</Label></div>
           <div><strong>{percent.format(result.alert / 100)}</strong><Label>{t('FINAL ALERT')}</Label></div>
           <div><strong>{number.format(result.wounded)}</strong><Label>{t('WOUNDED')}</Label></div>

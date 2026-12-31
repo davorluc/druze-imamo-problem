@@ -92,6 +92,7 @@ function Planning({ game, request }) {
             </button>
           ))}
         </div>
+        <p className="field-note">{t('Road: extra time for your gear, but hold together under searchlights. River: send an escort with the charge for extra wiring time, but a failed sniper shot costs 5 more alert.')}</p>
         <Label>{t('02 / CLAIM YOUR GEAR')}</Label>
         <div className="gear-options">
           {game.gearPool.map(item => {
@@ -130,7 +131,7 @@ export function Phone({ game, request, now, leave, Debrief }) {
   const night = ['NIGHT_ACTION', 'TRAINING'].includes(phase);
   useLayoutEffect(() => {
     if (me) window.scrollTo(0, 0);
-  }, [phase, me?.locked, game.event?.id, game.event?.stage, game.lastEncounterResult?.id]);
+  }, [phase, me?.locked, game.event?.id, game.event?.stage, game.checkpoint?.id, game.diversion?.eligible, game.lastEncounterResult?.id]);
   if (!me) return <main className="phone-main"><p>{t('Restoring your field controller…')}</p></main>;
 
   const index = game.players.findIndex(p => p.id === me.id);

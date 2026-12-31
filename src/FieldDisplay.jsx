@@ -27,7 +27,7 @@ function lookoutFor(game) {
 
 function recentEncounterResult(game, now) {
   const result = game.lastEncounterResult;
-  return !game.event && result && now < result.at + 4000 ? result : null;
+  return !game.event && !game.checkpoint && result && (result.final || now < result.at + 4000) ? result : null;
 }
 
 function EncounterResult({ result, players = [] }) {

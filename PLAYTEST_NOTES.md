@@ -35,6 +35,8 @@ Copy this file for each session, or fill it in directly. Short answers are fine;
 - [ ] Save the JSON and Markdown before a rematch. **Play again with this squad** keeps the room but starts a fresh report.
 - [ ] Decide how much explanation to give beyond the guide, and record it below.
 
+Before the rehearsal, ask each player: *What makes a team game fun for you? How do you usually take part when the group has to decide something?* Note their answers by codename for comparison afterward.
+
 ### What I explained before play
 
 Record the actual explanation, including any mechanics or solutions revealed. This matters when interpreting onboarding results.
@@ -78,7 +80,7 @@ Avoid rescuing the squad from recoverable mistakes. If you must intervene, recor
 
 ## 4. Observer checklist and questions
 
-Answer from observed behavior where possible. Mark uncertain conclusions as hypotheses.
+Answer from observed behavior where possible. Mark uncertain conclusions as hypotheses. For upcoming changes, skip prompts about features not present in this build.
 
 ### Joining and onboarding
 
@@ -102,7 +104,8 @@ Notes:
 - Did somebody dominate planning or decide for everyone else?
 - Did players lock in deliberately, feel rushed, or get auto-drafted? Did anyone notice a problem during final review and unlock to fix it?
 - Was the planning window too long, too short, or about right? What behavior supports that view?
-- Did route and gear choices feel meaningful, or was one plan obviously best?
+- In missions 1 and 2, what benefits and risks did players name for each route? If they argued, what trade-off were they weighing, or were they trying to agree on what the rules meant?
+- At the mission 2 checkpoint vote after the second encounter, who shared private intel before voting? Did anyone change their mind? What did they say persuaded them?
 
 Notes:
 
@@ -117,7 +120,12 @@ Notes:
 - Were support/lookout roles engaging and understandable?
 - Did anyone resort to showing or passing their phone? Why?
 - Did roles and attention feel reasonably distributed across the session?
-- Was there a memorable moment of coordination, relief, laughter, or tension?
+- When did players talk face-to-face, and when did they keep looking at their phones? When did anyone check notifications? Note what was happening in the game, not the notification content.
+- When players interrupted each other, what did they say and do next? Note whether they built on an idea, repeated themselves, or stopped talking. Ask afterward before labeling it excitement or frustration.
+- Did the squad invent shorthand or nicknames? Record an example and who else adopted it.
+- After a mistake, who laughed, including the player who made it? How did the group respond? Who celebrated someone else's success, and how?
+- Did a previously quiet player volunteer without being asked? What was the opportunity?
+- At the mission 2 opening, who volunteered for the optional diversion, if anyone? If it overlapped with the sniper task, how did players coordinate the two tasks? Were any calls missed?
 
 Notes:
 
@@ -129,6 +137,7 @@ Notes:
 - Could phone instructions be understood at a glance under time pressure?
 - Were buttons easy to find and tap? Were there accidental taps or excessive scrolling?
 - Did radio/sniper adjustments feel responsive and precise enough?
+- For the stamp match replacing the second interrupt, which visual details did players describe aloud? Could teammates identify the stamp from the description alone? What did they ask to clarify?
 - Did players understand how synchronized holds worked, including releasing and retrying?
 - Was color information understandable to everyone, with text labels helping where needed?
 - Did players know whether they were the operator, reader, verifier, lookout, or support?
@@ -157,6 +166,7 @@ Notes:
 ### Pacing and campaign
 
 - Where did attention drop? Where did tension peak?
+- In each mission, note what the squad was doing before and after a change in pace. Did waiting, rushed calls, or missed cues change? Check whether the build adjusted pacing before attributing the change to adaptive pacing.
 - Were there stretches of waiting without anything useful to do?
 - Was there enough breathing room between encounters?
 - Was the transition between missions clear?
@@ -164,6 +174,9 @@ Notes:
 - Did everyone notice the switch from wiring to holding together on the viaduct? Did the final objective feel like a climax?
 - Compare each player’s feedback with their role counts and longest inactive stretch. Did they feel involved even when they had no assigned input?
 - Did the ending, score, and MVP recognition match the squad's experience?
+- During the debrief, did players spontaneously retell what happened? Which personalized newspaper highlights did they read aloud, celebrate, dispute, or ignore?
+- Before anyone asks about replaying, did a player suggest a rematch? How did the others respond? Record prompted answers separately.
+- **Red flag to investigate:** a smooth, silent win with no visible excitement. Note the reaction at the finish and ask how it felt; silence alone doesn't establish boredom.
 - Did the session feel too short, too long, or about right? Why?
 
 Notes:
@@ -194,6 +207,8 @@ Copy this block for each participant. Codenames are sufficient; real names are u
 
 ### Player: __________
 
+- How did playing with this squad compare with what you usually enjoy? How did you take part in decisions this time?
+- Pick a moment you noticed during play and ask neutrally: *When ___ happened, what was going on for you?* Record the player's answer separately from your initial interpretation.
 - Which gear/roles did you have?
 - **When did you feel essential to the team?**
 - **When were you confused, frustrated, or waiting?**
@@ -221,6 +236,7 @@ Optional ratings (1–5; a conversation starter, not a verdict):
 
 ## 6. Group discussion
 
+- What moment would you tell someone who wasn't here about? Mark stories that came up before this prompt.
 - Where did your plan work? Where did it break down?
 - Did everyone have enough to contribute?
 - What would you do differently on another attempt?

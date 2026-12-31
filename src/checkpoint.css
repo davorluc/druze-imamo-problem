@@ -1,0 +1,30 @@
+.checkpoint {
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--red);
+  background: #a9b58d0d;
+  overflow-wrap: anywhere;
+}
+.checkpoint-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--red); }
+.checkpoint h2 { font: 700 30px/1.05 var(--display); margin: 6px 0 10px; }
+.checkpoint-intel { display: block; padding: 10px; background: #b7bd8420; border-left: 3px solid #d4af65; color: #f0e3b5; }
+.checkpoint p { margin: 9px 0; font-size: 14px; line-height: 1.4; }
+.checkpoint-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px 12px;
+  width: 100%;
+  min-height: 50px;
+  margin-top: 7px;
+  padding: 9px 12px;
+  border: 1px solid var(--green);
+  background: var(--paper);
+  text-align: left;
+}
+.checkpoint small, .checkpoint-result { font: 12px/1.4 var(--mono); }
+.checkpoint-option[aria-pressed="true"] { color: #17211e; background: #c9dda8; opacity: 1; }
+.checkpoint > small { color: var(--muted); }
+.checkpoint-result { display: inline-block; padding: 4px 8px; border-left: 2px solid var(--green); }

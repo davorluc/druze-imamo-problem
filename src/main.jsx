@@ -18,6 +18,9 @@ import { PORTRAIT_COUNT } from '../shared/portraits.js';
 import { createTvAudio } from './tv-audio.js';
 
 const socket = io({ autoConnect: false });
+import { Checkpoint, CheckpointResult } from './Checkpoint.jsx';
+import { DiversionStatus } from './Diversion.jsx';
+
 const phases = {
   LOBBY: 'Assemble the squad',
   BRIEFING: 'Mission briefing',
@@ -145,11 +148,11 @@ function App() {
       tvAudio?.dispose();
     };
   }, []);
-  const signal = game?.event && `${game.event.id}:${game.event.stage}`;
+  const signal = game?.checkpoint?.id ?? (game?.event && `${game.event.id}:${game.event.stage}`);
   useLayoutEffect(() => {
     if (!isPhone) window.scrollTo(0, 0);
   }, [isPhone, game?.phase]);
-  const assigned = game?.me?.assignment?.role;
+  const assigned = game?.checkpoint ? 'vote' : game?.diversion?.eligible ? 'diversion' : game?.me?.assignment?.role;
   const outcome = game?.lastEncounterResult;
   useEffect(() => {
     if (!isPhone || !navigator.vibrate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -505,8 +508,10 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
             </div>
             {!lobby && !debrief && (
               <div className="phase-clock">
-                <Label>{t(night ? 'UNTIL DAWN' : game.reviewing ? 'NIGHTFALL IN' : 'TIME REMAINING')}</Label>
-                <Clock deadline={game.deadline} now={now} />
+                {night ? <><Label>{t('FIELD PROGRESS')}</Label><strong className="clock">{game.completedSteps} / {game.totalSteps}</strong></> : <>
+                  <Label>{t(game.reviewing ? 'NIGHTFALL IN' : 'TIME REMAINING')}</Label>
+                  <Clock deadline={game.deadline} now={now} />
+                </>}
               </div>
             )}
             {lobby && <span className="status-stamp">{t("RECRUITING")}</span>}
@@ -706,8 +711,10 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                       <div className="alert-bar">
                         <div style={{ width: `${game.alert}%` }} />
                       </div>
-                      {game.event ? (
+                      {game.checkpoint ? <Checkpoint game={game} now={now} /> : game.event ? (
                         <LiveEvent game={game} now={now} />
+                      ) : game.checkpointResult && game.completedSteps === 2 ? (
+                        <div className="quiet-field"><CheckpointResult game={game} /></div>
                       ) : result ? (
                         <EncounterResult result={result} players={game.players} />
                       ) : (
@@ -717,7 +724,7 @@ function Host({ game, request, now, connected, joinUrl, joinOrigin, setJoinOrigi
                           <p>{t("Watch your phones. The next obstacle could arrive at any moment.")}</p>
                         </div>
                       )}
-
+                      {game.completedSteps <= 1 && <DiversionStatus game={game} now={now} />}
                     </>
                   )}
                 </aside>
@@ -747,7 +754,7 @@ function LiveEvent({ game, now }) {
   const roles = hold ? e.participants.map(id => [id, e.holds.includes(id) ? '✓ HOLDING' : 'WAITING'])
     : [[e.operator,'OPERATOR'], [e.reader,'INTEL READER'], [e.verifier,'VERIFIER'], [lookoutFor(game)?.id,'LOOKOUT']];
   const remaining = e.deadline - now;
-  const windowMs = (game.phase === 'TRAINING' ? 45000 : 14000) * game.speed;
+  const windowMs = e.windowMs ?? (game.phase === 'TRAINING' ? 45000 : 14000) * game.speed;
   return <div key={`${e.id}:${e.stage}`} className={`live-event ${e.stage === 'detonation' ? 'final-hold' : ''}`}
     style={{'--remaining': Math.min(1, Math.max(0, remaining / windowMs)), '--signal': remaining <= 3000 ? 'var(--danger)' : remaining <= 7000 ? '#ffa05a' : 'var(--amber)'}}>
     <Clock deadline={e.deadline} now={now} compact />

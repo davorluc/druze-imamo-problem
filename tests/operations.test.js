@@ -97,6 +97,8 @@ test('host controls training and pause; phones can unlock and take over without 
   await advance();
   await advance(host.state.serverNow + 10000); // Radio encounter, then searchlights after it times out.
   await advance(host.state.event.deadline);
+  assert.equal(host.state.event, null);
+  await advance(host.state.serverNow + 7000);
   assert.equal(host.state.event.type, 'hold');
   await command(phone, 'act', { kind: 'hold', down: true, eventId: host.state.event.id });
   assert.ok(phone.state.event.holds.includes(phone.session.playerId));

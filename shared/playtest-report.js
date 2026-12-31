@@ -29,11 +29,11 @@ export function formatPlaytestReport(report) {
     ...report.avoidedEncounters.map(e => `- Mission ${e.missionIndex + 1}: ${cell(e.title)} (${cell(e.route)} empty)`), '',
     ...(report.players.some(p => p.participation) ? [
       '## Night participation', '',
-      '| Player | Encounters | Operator | Reader | Verifier | Lookout | Hold | Missed | Without input | Submissions | Hold presses | Medkits | Longest inactive |',
-      '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+      '| Player | Encounters | Operator | Reader | Verifier | Lookout | Hold | Missed | Without input | Submissions | Hold presses | Medkits | Diversion claims | Longest inactive |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
       ...report.players.filter(p => p.participation).map(({ name, participation: p }) => {
         const { operator, reader, verifier, lookout, hold } = p.roles;
-        return `| ${cell(name)} | ${p.encounters} | ${operator} | ${reader} | ${verifier} | ${lookout} | ${hold} | ${p.missedAssignments} | ${p.withoutInput} | ${p.submissions} | ${p.holdPresses} | ${p.medkits} | ${inactiveStretch(p)} |`;
+        return `| ${cell(name)} | ${p.encounters} | ${operator} | ${reader} | ${verifier} | ${lookout} | ${hold} | ${p.missedAssignments} | ${p.withoutInput} | ${p.submissions} | ${p.holdPresses} | ${p.medkits} | ${p.diversionClaims ?? '—'} | ${inactiveStretch(p)} |`;
       }), '',
     ] : []),
     '## Connections', '', '| Player | Disconnects | Rejoins | Disconnected time |', '| --- | --- | --- | --- |',

@@ -1,0 +1,22 @@
+.dispatch .field-stories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  border-top: 3px double;
+  margin-top: 12px;
+  padding: 10px 0;
+  gap: 12px;
+}
+.dispatch .field-stories article {
+  border-left: 2px solid var(--print-red);
+  padding-left: 10px;
+  overflow-wrap: anywhere;
+}
+.dispatch .field-stories .eyebrow { font-size: 10px; letter-spacing: .07em; }
+.dispatch .field-stories h3 { font: bold 19px/1.1 Georgia, serif; margin: 3px 0; }
+.dispatch .field-stories p { max-width: 55ch; margin: 0; font: 16px/1.3 Georgia, serif; }
+.dispatch .hero-bonus { display: block; margin: 4px 6px 0; font: 600 12px/1.3 var(--mono); color: var(--print-red); overflow-wrap: anywhere; }
+@container (max-width: 680px) {
+  .dispatch .field-stories { gap: 8px; }
+  .dispatch .field-stories h3, .dispatch .field-stories p { display: inline; font-size: 15px; }
+  .dispatch .field-stories h3::after { content: ' · '; }
+}

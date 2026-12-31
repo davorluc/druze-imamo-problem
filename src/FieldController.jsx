@@ -1,11 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GearArt } from './Art.jsx';
+import { Checkpoint, CheckpointResult } from './Checkpoint.jsx';
+import { Diversion, DiversionStatus } from './Diversion.jsx';
+import { DocumentReader, StampChoices } from './Documents.jsx';
 import { Label, Clock, EncounterResult, lookoutFor, recentEncounterResult, routeName, gearName } from './FieldDisplay.jsx';
 import { useI18n } from './i18n.jsx';
 import './field.css';
 
 export function NightController({ game, request, now }) {
   const { t } = useI18n();
+  if (game.checkpoint) return <Checkpoint game={game} request={request} now={now} />;
+  if (game.diversion?.eligible) return <Diversion game={game} request={request} now={now} />;
   const { me, event, players } = game;
   const training = game.phase === 'TRAINING';
   const result = recentEncounterResult(game, now);
@@ -18,13 +23,14 @@ export function NightController({ game, request, now }) {
   </button>;
 
   return <section className={`phone-night field-controller${training ? ' field-training night-mode' : ''}`}>
-    {result ? <EncounterResult result={result} players={players} /> : <MiniGame key={`${event?.id || 'idle'}:${event?.stage || event?.type}`}
+    {game.checkpointResult && game.completedSteps === 2 && !event ? <CheckpointResult game={game} /> : result ? <EncounterResult result={result} players={players} /> : <MiniGame key={`${event?.id || 'idle'}:${event?.stage || event?.type}`}
       game={game} request={request} now={now} training={training} emergency={missing && <div className="flare-call" role="alert">
         <strong>{t('Required equipment missing')}</strong>
         {event.final || !carrier || carrier.used ? <p>{t('Emergency bypass unavailable.')}</p> : flare || <p>{t('Call for {name} to fire the emergency flare now!', { name: carrier.name })}</p>}
       </div>} />}
     {!training && <>
-      <div className="phone-section-heading"><Label>{t('NIGHT / {route}', { route: routeName(me.route, t) })}</Label><Clock deadline={game.deadline} now={now} compact /></div>
+      {game.completedSteps <= 1 && game.diversionResult?.playerId === me.id && <DiversionStatus game={game} now={now} />}
+      <div className="phone-section-heading"><Label>{t('NIGHT / {route}', { route: routeName(me.route, t) })}</Label><Label>{game.completedSteps} / {game.totalSteps}</Label></div>
       <div className="phone-alert"><span>{t('ENEMY ALERT')}</span><b>{game.alert}%</b></div>
       {me.wounded && <div className="wounded-notice">{t('✚ You are wounded. You can still act.')} {!medic ? t('No medic in the squad.') : medic.used ? t('Treatment spent.') : medic.id === me.id ? t('You can treat yourself.') : t('Ask {name} for treatment.', { name: medic.name })}</div>}
       <div className="phone-loadout"><Label>{t('YOUR EQUIPMENT')}</Label><strong><GearArt id={me.gear} /> {gearName(me.gear, t)}</strong>
@@ -48,6 +54,7 @@ function MiniGame({ game, request, now, training, emergency }) {
   const reading = role === 'reader' || role === 'verifier';
   const operator = players.find(p => p.id === e.operator);
   let instruction = assignment?.instruction;
+  if (e.type === 'documents' && role === 'operator') instruction = 'Listen to the description, then tap the matching stamp.';
   if (role === 'hold' && e.type !== 'hold') instruction = e.lookoutDone ? 'Cover secured. The operator can act now.' : 'You are the lookout. Hold until cover is confirmed.';
   if (detonation) instruction = 'Charge armed. Everyone press and hold together until detonation.';
   const heading = t(detonation ? 'FINAL / ALL PLAYERS' : role === 'operator' ? 'YOUR PANEL IS LIVE' : role?.toUpperCase() || '');
@@ -57,10 +64,11 @@ function MiniGame({ game, request, now, training, emergency }) {
     </div>
     <h1>{t(e.title)}</h1>
     {emergency || <>
-      <div className="assignment-instruction"><Label>{t(reading ? 'READ THIS ALOUD — DO NOT SHOW YOUR SCREEN' : 'YOUR ORDERS')}</Label><p>{instruction && t(instruction)}</p></div>
+      {e.type === 'documents' && role === 'reader' ? <DocumentReader target={assignment.target} name={operator?.name} /> :
+        <div className="assignment-instruction"><Label>{t(reading ? 'READ THIS ALOUD — DO NOT SHOW YOUR SCREEN' : 'YOUR ORDERS')}</Label><p>{instruction && t(instruction)}</p></div>}
       {role === 'operator' && <OperatorPanel game={game} request={request} />}
       {role === 'hold' && <HoldPanel key={String(game.paused)} game={game} request={request} now={now} detonation={detonation} />}
-      {reading && <div className="reader-footer"><span>↗</span><p>{t('Find {name}. They have the controls. You have the answer.', { name: operator?.name ?? '' })}</p></div>}
+      {reading && e.type !== 'documents' && <div className="reader-footer"><span>↗</span><p>{t('Find {name}. They have the controls. You have the answer.', { name: operator?.name ?? '' })}</p></div>}
       {role === 'support' && <p className="field-note">{t('Keep the channel clear. Help relay the message.')}</p>}
     </>}
   </div>;
@@ -150,6 +158,7 @@ function OperatorPanel({ game, request }) {
   const frequencyText = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(frequency / 10);
   return <div className={`machine-panel${fault ? ' fault' : ''}`}>
     <div className="instrument-plate" aria-hidden="true"><i className={`pilot${!blocked ? ' lit' : ''}`} />{t(fault ? 'CHECK INPUT' : sending ? 'SENDING' : blocked ? 'STANDBY' : 'READY')}</div>
+    {e.type === 'documents' && <StampChoices options={e.options} disabled={blocked} onChoose={value => submit({ value })} />}
     {e.type === 'wire' && <>
       <Label>{t(e.final ? 'SELECT A WIRE / THEN ARM' : 'SELECT A WIRE / THEN DISABLE ALARM')}</Label>
       <div className="wire-panel">{['red','blue','yellow','green'].map(color => <Wire key={color} color={color} selected={value === color} onSelect={() => { pulse(14); setValue(color); }} />)}</div>

@@ -8,9 +8,9 @@ export const GEAR = [
 ];
 
 const routes = [
-  { id: 'road', name: 'Main road', label: 'A', risk: 'Searchlights', x: 34, y: 52 },
+  { id: 'road', name: 'Main road', label: 'A', risk: 'Searchlights · gear +4s', x: 34, y: 52 },
   { id: 'ridge', name: 'Forest ridge', label: 'B', risk: 'Concealed', x: 52, y: 32 },
-  { id: 'river', name: 'Riverbed', label: 'C', risk: 'Exposed to fire', x: 64, y: 65 },
+  { id: 'river', name: 'Riverbed', label: 'C', risk: 'Escort · wiring +5s', x: 64, y: 65 },
 ];
 
 export const MISSIONS = [
@@ -35,11 +35,11 @@ export const MISSIONS = [
     ],
     obstacles: [
       { id: 'radio', at: 10, type: 'radio', title: 'PATROL CHECK-IN', prompt: 'The sentry wants tonight’s radio identification.', gear: 'captured_radio', penalty: 15 },
-      { id: 'searchlight', at: 35, type: 'hold', title: 'SEARCHLIGHT SWEEP', prompt: 'Main road team: take cover together.', route: 'road', penalty: 18 },
-      { id: 'wires', at: 60, type: 'wire', title: 'COURTYARD ALARM', prompt: 'Cut the alarm circuit before the gate opens.', gear: 'wire_cutters', penalty: 18 },
-      { id: 'transmission', at: 85, type: 'interrupt', title: 'INTERCEPTED ORDERS', prompt: 'An urgent transmission is reaching one radio. Read it aloud!', penalty: 12 },
-      { id: 'sniper', at: 110, type: 'sniper', title: 'WATCHTOWER SENTRY', prompt: 'The river team is pinned down. Spotter, guide your marksman.', gear: 'sniper_rifle', route: 'river', penalty: 20 },
-      { id: 'objective', at: 135, type: 'wire', title: 'BREACH THE AMMUNITION STORE', prompt: 'Open the store, secure the charges, and get out.', gear: 'satchel_charge', requiredRoute: 'river', final: true, penalty: 25 },
+      { id: 'searchlight', type: 'hold', title: 'SEARCHLIGHT SWEEP', prompt: 'Main road team: take cover together.', route: 'road', penalty: 18 },
+      { id: 'wires', type: 'wire', title: 'COURTYARD ALARM', prompt: 'Cut the alarm circuit before the gate opens.', gear: 'wire_cutters', penalty: 18 },
+      { id: 'transmission', type: 'interrupt', title: 'INTERCEPTED ORDERS', prompt: 'An urgent transmission is reaching one radio. Read it aloud!', penalty: 12 },
+      { id: 'sniper', type: 'sniper', title: 'WATCHTOWER SENTRY', prompt: 'The river team is pinned down. Spotter, guide your marksman.', gear: 'sniper_rifle', route: 'river', penalty: 20 },
+      { id: 'objective', type: 'wire', title: 'BREACH THE AMMUNITION STORE', prompt: 'Open the store, secure the charges, and get out.', gear: 'satchel_charge', requiredRoute: 'river', final: true, penalty: 25 },
     ],
   },
   {
@@ -63,11 +63,11 @@ export const MISSIONS = [
     ],
     obstacles: [
       { id: 'sniper', at: 10, type: 'sniper', title: 'MACHINE-GUN NEST', prompt: 'The ridge gun has the river team in its sights.', gear: 'sniper_rifle', route: 'river', penalty: 20 },
-      { id: 'radio', at: 35, type: 'radio', title: 'ENEMY HQ CALLING', prompt: 'Match the frequency and transmit the stolen identification.', gear: 'captured_radio', penalty: 18 },
-      { id: 'searchlight', at: 60, type: 'hold', title: 'SEARCHLIGHT SWEEP', prompt: 'Main road team: hold your breath. Take cover together.', route: 'road', penalty: 18 },
-      { id: 'wires', at: 85, type: 'wire', title: 'BRIDGE ALARM CIRCUIT', prompt: 'Isolate the detonator from the enemy alarm.', gear: 'wire_cutters', penalty: 20 },
-      { id: 'transmission', at: 110, type: 'interrupt', title: 'TRAIN DEPARTURE SIGNAL', prompt: 'One comrade has intercepted the train signal. Relay it now.', penalty: 12 },
-      { id: 'objective', at: 135, type: 'wire', title: 'DETONATE THE CENTER PILLAR', prompt: 'Wire the charge. The train is almost here.', gear: 'satchel_charge', requiredRoute: 'river', final: true, penalty: 30 },
+      { id: 'radio', type: 'radio', title: 'ENEMY HQ CALLING', prompt: 'Match the frequency and transmit the stolen identification.', gear: 'captured_radio', penalty: 18 },
+      { id: 'searchlight', type: 'hold', title: 'SEARCHLIGHT SWEEP', prompt: 'Main road team: hold your breath. Take cover together.', route: 'road', penalty: 18 },
+      { id: 'wires', type: 'wire', title: 'BRIDGE ALARM CIRCUIT', prompt: 'Isolate the detonator from the enemy alarm.', gear: 'wire_cutters', penalty: 20 },
+      { id: 'transmission', type: 'documents', title: 'RAILWAY PAPERS', prompt: 'Describe the stamp aloud so the operator can match it.', penalty: 12 },
+      { id: 'objective', type: 'wire', title: 'DETONATE THE CENTER PILLAR', prompt: 'Wire the charge. The train is almost here.', gear: 'satchel_charge', requiredRoute: 'river', final: true, penalty: 30 },
     ],
   },
 ];

@@ -1,0 +1,18 @@
+.diversion, .diversion-status {
+  margin: 12px 0;
+  padding: 12px 16px;
+  background: #23332b;
+  color: #eeeadd;
+  border-left: 3px solid #e4b56a;
+  overflow-wrap: anywhere;
+}
+.diversion-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 600 19px/1.15 var(--display); }
+.diversion .eyebrow, .diversion-status .clock { color: #e4b56a; }
+.diversion h2, .diversion p { margin: 10px 0; }
+.diversion .button { width: 100%; margin-top: 12px; }
+.diversion .secondary:not(:disabled):hover { background: #364b3d; }
+.diversion-code, .diversion-keys { display: flex; gap: 6px; margin-top: 12px; }
+.diversion-code b { flex: 1; padding: 6px 0; text-align: center; font: 500 22px var(--mono); background: #17211e; }
+.diversion-code [aria-current], .diversion-join { background: #e4b56a; color: #17211e; }
+.diversion-keys button { flex: 1; min-height: 68px; touch-action: manipulation; border: 1px solid #a9b58d; background: #364b3d; font: 700 32px var(--display); }
+.diversion-keys button:active { background: #526b47; }

@@ -66,11 +66,15 @@ Each mission follows the server-owned state machine:
 | How to play | Untimed | Read the squad-size guide. Optionally run a 45-second radio practice with real controls; repeat or skip without penalties |
 | Briefing | 30 seconds | Read the objective and stakes on the TV |
 | Day planning | Up to 180 seconds | Read private intel aloud, select one route and unique gear, then lock in |
-| Night action | 150 seconds | Coordinate six scheduled encounters and secure the final objective |
+| Night action | Adaptive | Coordinate six encounters and secure the final objective; the TV tracks progress rather than a fixed dawn countdown |
 | Debrief | 45 seconds after prep | Score, wounds, and outcome; automatically advance to the viaduct |
 | Final report | Until dismissed | Newspaper, team score, MVP, individual commendations and rematch |
 
-When everyone locks, the TV starts a **10-second final review**. Unlocking releases the item, cancels the review and restores the planning deadline with at least 15 seconds left. If planning times out instead, the server drafts missing roles, prioritizing a charge on the riverbed. It never overrides a locked decision. **The charge carrier must use the riverbed in both missions.** Routes determine exposure, not movement speed.
+When everyone locks, the TV starts a **10-second final review**. Unlocking releases the item, cancels the review and restores the planning deadline with at least 15 seconds left. If planning times out instead, the server drafts missing roles, prioritizing a charge on the riverbed. It never overrides a locked decision. **The charge carrier must use the riverbed in both missions.** Route choices have trade-offs:
+
+- **Main road:** +4 seconds on the carrier’s equipment panel, but everyone on the road must take cover together during the searchlights.
+- **Forest ridge:** avoids both route hazards, without extra time.
+- **Riverbed:** send another player with the charge for +5 seconds on the final wiring panel. If the sniper encounter fails, that escort costs an extra 5 alert.
 
 At the Viaduct, wiring the charge starts a separate **14-second window** for the entire squad to hold together for three seconds. Dawn extends if necessary. Both stages count as a single objective. At the end, download your report before choosing **Play again with this squad**. This keeps the room, names, controllers and timer mode, resets readiness and starts a new log.
 
@@ -91,9 +95,17 @@ At **5–6 players**, technical encounters add a second reader’s authenticatio
 
 Gear is unique within a mission. Four core technical tools are the charge, radio, rifle, and cutters. A four-person squad can substitute a **single-use flare** for one technical tool, then deploy it during that missing-tool encounter. Flares cannot bypass the final objective. The **medkit** is available with 5–6 players and heals one wound per mission.
 
-Encounters start at 10 / 35 / 60 / 85 / 110 / 135 seconds, with a 14-second action window. Road searchlights and river sentries are skipped if their route is empty. Missing equipment normally fails its encounter immediately; an unused flare leaves a bypass window open instead. Incorrect submissions add 5 alert; three incorrect submissions fail the encounter. Timeouts/failures add alert and wound a comrade. Wounded comrades **remain playable** so a failed early challenge cannot deadlock the squad.
+Each night opens after 10 seconds. Most panels allow 14 seconds. The next encounter comes 6 seconds after a clear in the garrison, 4 at the viaduct, 7 after a failure or 2.5 after avoiding a route. The night ends shortly after the final objective instead of waiting out the original schedule.
 
-A mission succeeds if the final objective is completed, alert is below 100%, and at least half of triggered encounters succeed. Score = 150 per cleared encounter + 500 for mission success + 5 per remaining alert point − 75 per untreated wound (minimum zero).
+**Viaduct surprises:**
+
+- While the sniper team works, one unassigned player can volunteer to repeat six signals within 18 seconds. Success removes up to 10 alert and earns 100 points; a mistake, disconnect or timeout wounds the volunteer. Nobody volunteering costs nothing. The next panel waits for both tasks.
+- After the second encounter, compare private guard reports and vote on your phones within 24 seconds. A detour adds 5 alert. Distracting the guards removes up to 5 if their number is within capacity, otherwise it adds 15. Only cast ballots count; ties or silence mean a detour. Reports and individual votes aren’t shared with the TV.
+- At Railway Papers, describe the seal without showing your phone. The operator has four similar impressions and 22 seconds to identify the match.
+
+Road searchlights and river sentries are skipped if their route is empty. Missing equipment normally fails its encounter immediately; an unused flare leaves a bypass window open instead. Incorrect submissions add 5 alert; three incorrect submissions fail the encounter. Timeouts/failures add alert and wound a comrade. Wounded comrades **remain playable** so a failed early challenge cannot deadlock the squad.
+
+A mission succeeds if the final objective is completed, alert is below 100%, and at least half of triggered encounters succeed. Score = 150 per cleared encounter + 500 for mission success + 5 per remaining alert point − 75 per untreated wound + 100 for a successful diversion (minimum zero). The newspaper highlights confirmed contributions, recoveries and last-second finishes.
 
 A successful prep raid reduces viaduct obstacle-failure penalties by 5. A failed prep raid starts the viaduct at 25% alert. Neither outcome prevents the second mission from being played.
 
@@ -151,7 +163,7 @@ The default `playtests/` directory is ignored by Git. **Files survive server res
 
 - Durations and response times use **real wall-clock milliseconds**. Drill speed is recorded separately, so do not compare drill reaction times directly with normal-timer runs.
 - Gameplay duration excludes the lobby and stops at final mission resolution. Phase timing records actual durations, including early planning completion; final debrief dwell time is excluded after completion.
-- The participation table counts assignments by role, not speech. Longest inactive stretches measure night time without a connected assignment, excluding practice, pauses, resume countdowns and time between missions. The loadout table shows final locks; raw events also retain unlocks and revisions.
+- The participation table counts assignments by role, not speech. Diversion claims and total checkpoint turnout are recorded separately. Checkpoint discussion counts as active time for all connected players, even if they abstain. Longest inactive stretches measure night time without a connected assignment, excluding practice, pauses, resume countdowns and time between missions. The loadout table shows final locks; raw events also retain unlocks and revisions.
 - First action is the first observed submission or hold press, not the time someone first read or understood the prompt. First submission excludes holds. Medkit treatments are standalone support events.
 - Wrong answers count failed answer checks. An incorrect verifier PIN, acting before the lookout is ready, a stale encounter action, or another invalid command is a **rejected command**, not a wrong answer. A wrong answer can also generate a rejection response, so these counts are not mutually exclusive. Rate-limit rejections are not instrumented.
 - Encounter failures distinguish **timeout**, **missing gear**, **wrong route**, **three incorrect attempts**, and phase-end expiry; successful flare bypasses are labeled separately. Empty-route obstacles are logged as avoided, not failed.

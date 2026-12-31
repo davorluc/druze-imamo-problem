@@ -120,6 +120,17 @@ test('four real phone browsers win both missions via private instructions and li
       const title=await host.locator('.live-event h2').innerText();
       if(eventIds.has(title)) { await host.waitForTimeout(80); continue; }
       eventIds.add(title);
+      const diversion = mission === 1 && eventIds.size === 1 ? (async () => {
+        const volunteers = await Promise.all(phones.map(p => p.locator('.diversion-join').count()));
+        const volunteer = phones[volunteers.findIndex(Boolean)];
+        await volunteer.locator('.diversion-join').click();
+        const code = volunteer.locator('.diversion-code b');
+        await expect(code).toHaveCount(6);
+        for (const digit of await code.allTextContents()) {
+          await volunteer.locator('.diversion-keys button').filter({ hasText: digit }).click();
+        }
+        await expect(host.locator('.diversion-status')).toContainText('+100 points');
+      })() : null;
       const holdIndex=await Promise.all(phones.map(p=>p.locator('.role-hold').count()));
       if(holdIndex.some(Boolean)) {
         const holder=phones[holdIndex.findIndex(Boolean)];
@@ -141,6 +152,10 @@ test('four real phone browsers win both missions via private instructions and li
           const [,x,y]=instruction.match(/Windage (\d). Elevation (\d)/);
           await setRange(operator.locator('#windage'),Number(x));await setRange(operator.locator('#elevation'),Number(y));
           await operator.getByRole('button',{name:'Take the shot'}).click();
+        } else if(title.includes('RAILWAY PAPERS')) {
+          const stamps=await Promise.all(phones.map(p=>p.locator('.stamp-target svg').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))));
+          expect(stamps.flat()).toHaveLength(1);
+          await operator.getByRole('button',{name:stamps.flat()[0],exact:true}).click();
         } else if(title.includes('ORDERS')||title.includes('SIGNAL')) {
           const direction=instruction.match(/(NORTH|EAST|SOUTH|WEST)/)[1];
           await operator.getByRole('button',{name:direction,exact:true}).click();
@@ -165,11 +180,21 @@ test('four real phone browsers win both missions via private instructions and li
         }
         if(eventIds.size===1) {
           await expect(host.locator('.field-strip .squad-status')).toBeInViewport({ratio:1});
-          await host.screenshot({path:info.outputPath(mission===0?'night-map.png':'viaduct.png'),fullPage:true});
+          // A full-page screenshot can outlast the entire recovery interval in drill mode.
         }
       }
-      await expect(host.locator('.live-event')).toBeHidden();
-      await expect(host.locator('.alert-heading strong')).toHaveText('0%');
+      await expect(host.locator('.live-event h2').filter({ hasText: title })).toHaveCount(0);
+      if (diversion) await diversion;
+      if (mission === 1 && eventIds.size === 2) {
+        await expect(host.locator('.checkpoint')).toBeVisible();
+        await expect(host.locator('.checkpoint-intel')).toHaveCount(0);
+        await Promise.all(phones.map(async p => {
+          await expect(p.locator('.checkpoint-intel')).toBeVisible();
+          await p.getByRole('button', {name: /Take the detour/}).click();
+        }));
+        await expect(host.locator('.checkpoint-result')).toContainText('Detour taken');
+      }
+      await expect(host.locator('.alert-heading strong')).toHaveText(mission === 1 && eventIds.size >= 2 ? '5%' : '0%');
       for(const phone of phones) await expect(phone.getByRole('alert')).toHaveCount(0);
     }
     await expect(host.locator('.newspaper h2')).toHaveText(mission===0?'GARRISON RAID A SUCCESS.':'THE LINE IS BROKEN.',{timeout:10000});
@@ -189,7 +214,7 @@ test('four real phone browsers win both missions via private instructions and li
   expect(report.summary.encounters).toBe(12);
   expect(report.summary.successes).toBe(12);
   expect(report.summary.failures).toBe(0);
-  expect(report.summary.score).toBe(3800);
+  expect(report.summary.score).toBe(3875);
   expect(report.loadouts).toHaveLength(8);
   await expect(host.locator('.commendations article')).toHaveCount(4);
   expect(report.notes[0].text).toContain('watching radio controls');
