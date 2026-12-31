@@ -1,7 +1,7 @@
 const rows = [
   ['Train approaching', 'Zug nähert sich', 'Se acerca el tren', 'Voz se približava'],
-  ['Arm the charges', 'Ladungen scharf machen', 'Armad las cargas', 'Aktivirajte punjenja'],
-  ['Charges armed', 'Ladungen scharf', 'Cargas listas', 'Punjenja aktivirana'],
+  ['Arm the charges', 'Ladungen scharf machen', 'Armad las cargas', 'Pripremite punjenja za detonaciju'],
+  ['Charges armed', 'Ladungen scharf', 'Cargas armadas', 'Punjenja spremna za detonaciju'],
   ['Hold together', 'Gemeinsam gedrückt halten', 'Mantened pulsado a la vez', 'Držite pritisnuto zajedno'],
   ['Power on', 'Strom an', 'Corriente conectada', 'Napajanje uključeno'],
   ['Power off', 'Strom aus', 'Corriente desconectada', 'Napajanje isključeno'],

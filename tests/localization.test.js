@@ -23,6 +23,18 @@ test('interpolation preserves player data and formats only marked values', () =>
   assert.equal(makeTranslator('en', main)('Room: {code}', { code: 'ABCD' }), 'Room: ABCD');
 });
 
+test('shared catalog keys have consistent translations', () => {
+  for (const locale of ['de', 'es', 'bs']) {
+    const seen = new Map();
+    for (const catalog of catalogs) {
+      for (const [key, translation] of Object.entries(catalog[locale])) {
+        if (seen.has(key)) assert.equal(translation, seen.get(key), `${locale}: ${key}`);
+        else seen.set(key, translation);
+      }
+    }
+  }
+});
+
 test('every catalog provides the same keys and preserves template fields in each language', () => {
   const slots = value => [...new Set(value.match(/\{\w+(?::\w+)?\}/g))].sort();
   for (const catalog of catalogs) {
