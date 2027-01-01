@@ -120,6 +120,19 @@ Joined phone controllers automatically request a **Screen Wake Lock** from the l
 
 Keep the controller **foregrounded**. Wake-lock does not prevent manual locking, switching apps, browser suspension, or network loss, and battery-saving/device policies can override it. It is best-effort, not a guarantee. There are no fake-video/audio keep-awake workarounds.
 
+### Solo playtest lab (development only)
+
+Run `npm run dev` and open **[http://localhost:5173/dev](http://localhost:5173/dev)** on the same computer. Choose 4–6 players and click **Start room**. The lab opens one real TV and independent phone controllers, joins them to the same room, and readies the squad. No extra devices or manual room codes are needed.
+
+- **Try a puzzle:** Freeze timers, select a mission and scenario, then click **Jump**. This resets the campaign to that scene, including a playable equipment setup. Mission-specific scenes select the appropriate mission automatically. Or start normally from the TV.
+- **Inspect a screen:** Click ↗ to enlarge it. Use the language picker inside each screen, or change the phone width from the toolbar. **Disconnect** and **Reconnect** test a lost phone without changing its seat.
+- **Play with one mouse:** With **Click to hold** checked, click a switch or hold button once to latch it, then again to release. For the finale, click all the detonators, then unfreeze to let the three-second hold complete.
+- **Control time:** Freeze keeps controls live but stops game time, including hold progress and the resume countdown. Pause uses the real game pause, blocking input and resetting holds. The speed menu changes the room clock from 0.25× to 5×.
+- **Repeat and compare:** Retry restores the last jump or newly reached encounter with the same clues and fresh timers. Reroll generates a new setup. Force success/failure applies to the active task (diversion first when paired with the sniper; successful viaduct wiring leads to detonation).
+- **Inspect state:** Check roles, reports and timers, change alert or wounds, reveal the solution, or add an observer note. Lab reports include simulated events and altered time, so don’t use their metrics for balancing real sessions.
+
+Lab actions require a local development connection and the lab host. Normal rooms have no lab controls. `npm run test:lab` runs the dedicated Chromium test on separate development ports (3003 and 5174).
+
 ### Quick drill
 
 Select **Quick drill** before creating a room for **5× faster timers**, including 0.6-second holds and 8-second standard puzzle windows. This is intentionally brisk: use it for smoke tests, not a first playthrough.

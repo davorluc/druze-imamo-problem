@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { labPress, useLabToggle } from './labHolds.js';
 import { Clock, Label } from './FieldDisplay.jsx';
 import { Portrait } from './Art.jsx';
 import { useI18n } from './i18n.jsx';
@@ -66,20 +67,28 @@ function Antenna({ crew, send }) {
   </>;
 }
 
-function Power({ crew, send }) {
+function Power({ crew, send, game }) {
   const { panel, t, name } = crew;
   const held = useRef(null);
+  const toggle = useLabToggle(game, held, key => change(key, true), key => change(key, false));
   function change(key, active) {
     if (active ? held.current !== null : held.current !== key || key === null) return;
     held.current = active ? key : null;
-    send({ kind: 'power', active });
+    const result = send({ kind: 'power', active });
+    if (key === labPress && active) result.then(reply => {
+      if (reply === null && held.current === key) held.current = null;
+    });
   }
   useEffect(() => {
     const release = () => change(held.current, false);
-    window.addEventListener('blur', release);
+    const blur = () => { if (held.current !== labPress) release(); };
+    window.addEventListener('blur', blur);
+    const hide = () => { if (held.current === labPress) release(); };
+    window.addEventListener('pagehide', hide);
     document.addEventListener('visibilitychange', release);
     return () => {
-      window.removeEventListener('blur', release);
+      window.removeEventListener('blur', blur);
+      window.removeEventListener('pagehide', hide);
       document.removeEventListener('visibilitychange', release);
     };
   }, []);
@@ -93,7 +102,7 @@ function Power({ crew, send }) {
       }} onPointerUp={e => change(e.pointerId, false)} onPointerCancel={e => change(e.pointerId, false)}
       onLostPointerCapture={e => change(e.pointerId, false)} onBlur={() => change(held.current, false)}
       onKeyDown={e => { if ([' ', 'Enter'].includes(e.key)) { e.preventDefault(); change(e.key, true); } }}
-      onKeyUp={e => change(e.key, false)}>ϟ {t(panel.ready ? 'Keep holding' : 'Hold to isolate power')}</button>
+      onKeyUp={e => change(e.key, false)} {...toggle}>ϟ {t(panel.ready ? 'Keep holding' : 'Hold to isolate power')}</button>
   </>;
 }
 
@@ -146,7 +155,7 @@ export function PanelPhone({ game, request, now }) {
     <div role="status" className={`sp-status${ready ? ' sp-ready' : ''}`}>{ready ? '✓' : '○'} {name(gate)} · {status}</div>
     {role === 'operator' ? <Operator key={e.id} crew={crew} send={send} paused={game.paused} /> :
       role === 'antenna' ? <Antenna crew={crew} send={send} /> :
-      role === 'power' ? <Power key={`${e.id}:${game.paused}`} crew={crew} send={send} /> : <Relay crew={crew} />}
+      role === 'power' ? <Power key={`${game.phase}:${e.id}:${game.paused}`} crew={crew} send={send} game={game} /> : <Relay crew={crew} />}
   </div>;
 }
 

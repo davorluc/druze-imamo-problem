@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"node --watch server/index.js\" \"vite --host 0.0.0.0\"",
+    "dev": "concurrently -k \"LAB=1 node --watch server/index.js\" \"vite --host 0.0.0.0\"",
     "build": "vite build",
-    "start": "node server/index.js",
+    "start": "NODE_ENV=production node server/index.js",
     "test": "node --test tests/*.test.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:lab": "playwright test --config playwright.lab.config.js"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",

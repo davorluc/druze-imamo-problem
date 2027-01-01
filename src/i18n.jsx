@@ -1,13 +1,14 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { chooseLocale, languages, makeTranslator } from './translate.js';
 import catalogs from './locales/index.js';
+import { labSeat } from './lab-bridge.js';
 
 const LanguageContext = createContext(null);
 export const useI18n = () => useContext(LanguageContext);
 
 export function LanguageProvider({ children }) {
   // Each display remembers its own preference, even when both run on one device.
-  const key = location.pathname.startsWith('/play') ? 'druze-language-player' : 'druze-language-host';
+  const key = labSeat ? `druze-language-lab-${labSeat}` : location.pathname.startsWith('/play') ? 'druze-language-player' : 'druze-language-host';
   const [locale, setLocale] = useState(() => {
     let saved;
     try { saved = localStorage.getItem(key); } catch { /* storage disabled */ }

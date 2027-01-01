@@ -3,6 +3,7 @@ import { GearArt } from './Art.jsx';
 import { Checkpoint, CheckpointResult } from './Checkpoint.jsx';
 import { Diversion, DiversionStatus } from './Diversion.jsx';
 import { PuzzlePhone } from './FieldPuzzles.jsx';
+import { labPress, useLabToggle } from './labHolds.js';
 import { PanelPhone } from './Panels.jsx';
 import { FieldSkills } from './Specialties.jsx';
 import { Label, Clock, EncounterResult, lookoutFor, recentEncounterResult, routeName, gearName } from './FieldDisplay.jsx';
@@ -72,7 +73,7 @@ function MiniGame({ game, request, now, training, emergency }) {
     {emergency || <>
       <div className="assignment-instruction"><Label>{t(reading ? 'READ THIS ALOUD — DO NOT SHOW YOUR SCREEN' : 'YOUR ORDERS')}</Label><p>{instruction && t(instruction)}</p></div>
       {role === 'operator' && e.type === 'radio' && <RadioPanel game={game} request={request} />}
-      {role === 'hold' && <HoldPanel key={String(game.paused)} game={game} request={request} now={now} detonation={detonation} />}
+      {role === 'hold' && <HoldPanel key={`${game.phase}:${game.paused}`} game={game} request={request} now={now} detonation={detonation} />}
       {reading && <div className="reader-footer"><span>↗</span><p>{t('Find {name}. They have the controls. You have the answer.', { name: operator?.name ?? '' })}</p></div>}
       {role === 'support' && <p className="field-note">{t('Keep the channel clear. Help relay the message.')}</p>}
     </>}
@@ -171,6 +172,7 @@ function HoldPanel({ game, request, now, detonation }) {
   const [holding, setHolding] = useState(false);
   const [fault, reject] = useFault();
   const active = useRef(null);
+  const toggle = useLabToggle(game, active, press, release);
   const waiting = e.participants.filter(id => !e.holds.includes(id));
   const together = !waiting.length && holding;
   // Use the server timestamp of the last press, not a separate clock on each phone.
@@ -195,13 +197,17 @@ function HoldPanel({ game, request, now, detonation }) {
     request('act', { kind: 'hold', eventId: e.id, down: false });
   }
   useEffect(() => {
+    if (secured && active.current === labPress) release(labPress);
+  }, [secured]);
+  useEffect(() => {
     function cancel() { release(active.current); }
+    function blur() { if (active.current !== labPress) cancel(); }
     function visibility() { if (document.hidden) cancel(); }
-    window.addEventListener('blur', cancel);
+    window.addEventListener('blur', blur);
     window.addEventListener('pagehide', cancel);
     document.addEventListener('visibilitychange', visibility);
     return () => {
-      window.removeEventListener('blur', cancel);
+      window.removeEventListener('blur', blur);
       window.removeEventListener('pagehide', cancel);
       document.removeEventListener('visibilitychange', visibility);
     };
@@ -219,7 +225,8 @@ function HoldPanel({ game, request, now, detonation }) {
       }}
       onPointerUp={ev => release(ev.pointerId)} onPointerCancel={ev => release(ev.pointerId)} onLostPointerCapture={ev => release(ev.pointerId)}
       onKeyDown={ev => { if ([' ', 'Enter'].includes(ev.key)) { ev.preventDefault(); if (!ev.repeat) press(ev.key); } }}
-      onKeyUp={ev => { if ([' ', 'Enter'].includes(ev.key)) { ev.preventDefault(); release(ev.key); } }} onBlur={() => release(active.current)}>
+      onKeyUp={ev => { if ([' ', 'Enter'].includes(ev.key)) { ev.preventDefault(); release(ev.key); } }} onBlur={() => release(active.current)}
+      {...toggle}>
       {detonation ? <i className="plunger" aria-hidden="true" /> : <Searchlight />}
       <span>{t(secured ? '✓ COVER SECURED' : detonation ? holding ? 'HOLD STEADY…' : 'HOLD TO DETONATE' : holding ? 'STAY DOWN…' : 'PRESS & HOLD')}</span>
       <small>{secured ? t('YOU CAN RELEASE') : progress === 1 ? t('KEEP HOLDING · CONFIRMING…') : t(group ? '{seconds} SECONDS TOGETHER' : '{seconds} SECONDS', { seconds: remaining })}</small>

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io } from 'socket.io-client';
+import { labSeat, connectLabFrame } from './lab-bridge.js';
 import { QRCodeSVG } from 'qrcode.react';
 import './styles.css';
 import './operations.css';
@@ -47,7 +48,7 @@ function Arrow() {
 function App() {
   const { t } = useI18n();
   const isPhone = location.pathname.startsWith('/play');
-  const storageKey = isPhone ? 'druze-player' : 'druze-host';
+  const storageKey = labSeat ? `druze-lab-${labSeat}` : isPhone ? 'druze-player' : 'druze-host';
   const session = useRef(null);
   const [game, setGame] = useState(null);
   const [connected, setConnected] = useState(false);
@@ -58,7 +59,7 @@ function App() {
   const [portrait, setPortrait] = useState(undefined);
   const [fast, setFast] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const offset = useRef(0);
+  const clock = useRef({ timestamp: Date.now(), received: Date.now(), rate: 1 });
   const [sound, setSound] = useState(false);
   const [tvAudio] = useState(() => isPhone ? null : createTvAudio());
   const [joinOrigin, setJoinOrigin] = useState(location.origin);
@@ -98,12 +99,14 @@ function App() {
     } catch {
       /* invalid local session */
     }
+    const bridge = import.meta.env.DEV && labSeat ? connectLabFrame(socket, saveSession) : null;
     let retry;
     let disposed = false;
     const onConnect = () => {
       if (disposed) return;
       clearTimeout(retry);
       setConnected(socket.connected);
+      if (!session.current && socket.connected) bridge?.start();
       if (session.current && socket.connected) {
         socket.timeout(5000).emit(isPhone ? 'join' : 'resumeHost', session.current, (err, result) => {
           if (disposed) return;
@@ -118,7 +121,7 @@ function App() {
     };
     const onState = (state) => {
       const timestamp = state.realNow ?? state.serverNow;
-      offset.current = timestamp - Date.now();
+      clock.current = { timestamp, received: Date.now(), rate: state.lab?.frozen ? 0 : state.lab?.speed ?? 1 };
       setNow(timestamp);
       setGame(state);
       tvAudio?.accept(state);
@@ -133,7 +136,10 @@ function App() {
     socket.on('expired', () => clearSession('This room expired. Start a fresh operation.'));
     socket.on('superseded', () => clearSession('This controller is now open in another tab.'));
     socket.connect();
-    const tick = setInterval(() => setNow(Date.now() + offset.current), 100);
+    const tick = setInterval(() => {
+      const { timestamp, received, rate } = clock.current;
+      setNow(timestamp + (Date.now() - received) * rate);
+    }, 100);
     fetch('/api/network')
       .then((r) => r.json())
       .then((data) => {
@@ -148,6 +154,7 @@ function App() {
       disposed = true;
       clearTimeout(retry);
       clearInterval(tick);
+      bridge?.dispose();
       socket.removeAllListeners();
       socket.disconnect();
       tvAudio?.dispose();
@@ -795,4 +802,7 @@ function SquadStatus({ game }) {
   );
 }
 
-createRoot(document.getElementById('root')).render(<LanguageProvider><App /></LanguageProvider>);
+const root = createRoot(document.getElementById('root'));
+if (import.meta.env.DEV && location.pathname === '/dev') {
+  import('./Lab.jsx').then(({ Lab }) => root.render(<Lab />));
+} else root.render(<LanguageProvider><App /></LanguageProvider>);

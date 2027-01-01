@@ -9,13 +9,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // Real transport coverage, separate from deterministic engine tests.
-test('Socket.io validates host authority, roster capacity, private snapshots and token rejoin', { timeout: 15000 }, async t => {
+async function socketServer(t, env = {}) {
   const probe=createServer();
   await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));
   const port=probe.address().port;
   await new Promise(resolve=>probe.close(resolve));
   const directory=await mkdtemp(join(tmpdir(),'druze-socket-'));
-  const process=spawn('node',['server/index.js'],{env:{...globalThis.process.env,PORT:String(port),PLAYTEST_DIR:directory},stdio:['ignore','pipe','pipe']});
+  const process=spawn('node',['server/index.js'],{env:{...globalThis.process.env,LAB:'',...env,PORT:String(port),PLAYTEST_DIR:directory},stdio:['ignore','pipe','pipe']});
   const clients=[];
   async function stop() {
     if(process.exitCode!==null) return;
@@ -29,8 +29,8 @@ test('Socket.io validates host authority, roster capacity, private snapshots and
     process.stdout.on('data',data=>{if(data.toString().includes('DRUŽE')) {clearTimeout(timeout);resolve();}});
     process.once('exit',code=>{clearTimeout(timeout);reject(new Error(`Server exited: ${code}`));});
   });
-  async function client() {
-    const s=io(`http://127.0.0.1:${port}`,{transports:['websocket'],autoConnect:false,reconnection:false});
+  async function client(extraHeaders) {
+    const s=io(`http://127.0.0.1:${port}`,{transports:['websocket'],autoConnect:false,reconnection:false,extraHeaders});
     clients.push(s);s.on('state',state=>{s.state=state;});
     await new Promise((resolve,reject)=>{s.once('connect',resolve);s.once('connect_error',reject);s.connect();});
     return s;
@@ -40,7 +40,15 @@ test('Socket.io validates host authority, roster capacity, private snapshots and
     const signal=AbortSignal.timeout(3000);
     while (!matches(s.state)) await once(s,'state',{signal});
   }
-  const host=await client();const room=await send(host,'create',{fast:true});
+  return { client, send, until, stop, directory };
+}
+
+test('Socket.io validates host authority, roster capacity, private snapshots and token rejoin', { timeout: 15000 }, async t => {
+  const { client, send, until, stop, directory } = await socketServer(t);
+  const host=await client();
+  assert.equal((await send(host,'lab:create')).ok,false);
+  const room=await send(host,'create',{fast:true});
+  assert.equal(host.state.lab,undefined);
   assert.equal(room.ok,true);assert.match(room.code,/^[A-Z]{4}$/);
   const stranger=await client();
   const invalidPortrait={ok:false,error:'Choose a valid portrait.'};
@@ -108,4 +116,99 @@ test('Socket.io validates host authority, roster capacity, private snapshots and
   assert.equal(persisted.status,'interrupted');
   assert.equal(persisted.events.length,lines.length);
   assert.equal(lines.at(-1).type,'session_closed');
+});
+
+test('production refuses lab rooms even with opt-in', async t => {
+  const { client, send } = await socketServer(t, { LAB: '1', NODE_ENV: 'production' });
+  const host = await client();
+  assert.equal((await send(host, 'lab:create')).ok, false);
+  assert.equal((await send(host, 'create')).ok, true);
+  assert.equal((await send(host, 'lab:action', { type: 'inspect' })).ok, false);
+});
+
+const dev = { LAB: '1', NODE_ENV: 'development' };
+test('lab rooms require a local connection and current lab host authority', async t => {
+  const { client, send } = await socketServer(t, dev);
+  const host = await client({ 'x-forwarded-for': '::1' });
+  const room = await send(host, 'lab:create');
+  assert.equal(room.ok, true);
+  assert.ok(room.token);
+  const remote = await client({ 'x-forwarded-for': '127.0.0.1, 192.168.1.4' });
+  assert.equal((await send(remote, 'lab:create')).ok, false);
+  assert.equal((await send(remote, 'join', { code: room.code, name: 'Remote' })).ok, false);
+  assert.equal((await send(remote, 'resumeHost', room)).ok, false);
+  assert.equal((await send(remote, 'create')).ok, true);
+  const phone = await client();
+  assert.equal((await send(phone, 'join', { code: room.code, name: 'Local' })).ok, true);
+  assert.deepEqual(phone.state.lab, { speed: 1, frozen: false, now: phone.state.realNow });
+  assert.match((await send(phone, 'lab:action', { type: 'inspect' })).error, /Only the host/);
+  const replacement = await client();
+  const freeze = { type: 'freeze', frozen: true };
+  assert.equal((await send(replacement, 'create')).ok, true);
+  assert.equal((await send(replacement, 'lab:action', freeze)).ok, false);
+  assert.equal((await send(replacement, 'resumeHost', room)).ok, true);
+  assert.equal((await send(host, 'lab:action', freeze)).ok, false);
+  assert.equal((await send(replacement, 'lab:action', freeze)).ok, true);
+});
+
+test('lab clock is per-room and independent of host pause and the resume countdown', async t => {
+  const { client, send, until } = await socketServer(t, dev);
+  const host = await client();
+  const { code } = await send(host, 'lab:create');
+  const action = data => send(host, 'lab:action', data);
+  for (const data of [{ type: 'freeze', frozen: 'false' }, { type: 'speed', speed: 0 }, { type: 'unknown' }]) {
+    assert.equal((await action(data)).ok, false);
+  }
+  const other = await client();
+  await send(other, 'lab:create');
+  assert.equal((await action({ type: 'freeze', frozen: true })).ok, true);
+  const frozenAt = host.state.lab.now;
+  const otherStart = other.state.lab.now;
+  for (let i = 0; i < 4; i++) {
+    const phone = await client();
+    await send(phone, 'join', { code, name: `Phone ${i}` });
+    await send(phone, 'ready', { ready: true });
+  }
+  await send(host, 'overview');
+  await send(host, 'start');
+  assert.equal(host.state.paused, false);
+  assert.equal((await send(host, 'pause')).ok, true);
+  assert.equal((await action({ type: 'speed', speed: 8 })).ok, true);
+  assert.equal((await send(host, 'resume')).ok, true);
+  await until(other, state => state.lab.now > otherStart);
+  assert.equal(other.state.lab.speed, 1);
+  assert.deepEqual(host.state.lab, { speed: 8, frozen: true, now: frozenAt });
+  assert.equal(host.state.resumeAt, frozenAt + 3000);
+  assert.equal(host.state.paused, true);
+  assert.equal((await action({ type: 'freeze', frozen: false })).ok, true);
+  await until(host, state => !state.paused);
+  assert.ok(host.state.lab.now >= frozenAt + 3000);
+  assert.equal(host.state.speed, 1);
+});
+
+test('lab scenario answers stay in host acknowledgments and reset keeps the clock', async t => {
+  const { client, send, until } = await socketServer(t, dev);
+  const host = await client();
+  const { code } = await send(host, 'lab:create');
+  const phones = await Promise.all(Array.from({ length: 4 }, () => client()));
+  for (const [i, phone] of phones.entries()) await send(phone, 'join', { code, name: `Phone ${i}` });
+  const action = data => send(host, 'lab:action', data);
+  await action({ type: 'freeze', frozen: true });
+  const clock = host.state.lab;
+  const jump = await action({ type: 'jump', scenario: 'radio' });
+  assert.ok(jump.solution);
+  assert.deepEqual(await action({ type: 'inspect' }), jump);
+  await until(phones[0], state => state.event?.id === host.state.event.id);
+  assert.equal(phones[0].state.solution, undefined);
+  assert.equal(host.state.solution, undefined);
+  const playerId = host.state.players[0].id;
+  assert.equal((await action({ type: 'condition', alert: 75, wounded: true, playerId })).ok, true);
+  assert.equal(host.state.alert, 75);
+  assert.equal(host.state.players[0].wounded, true);
+  for (const type of ['failure', 'retry', 'reroll', 'success']) assert.equal((await action({ type })).ok, true);
+  assert.equal((await action({ type: 'jump', scenario: 'victory' })).ok, true);
+  assert.equal((await send(host, 'rematch')).ok, true);
+  assert.equal(host.state.phase, 'LOBBY');
+  assert.deepEqual(host.state.lab, clock);
+  assert.equal((await action({ type: 'freeze', frozen: false })).ok, true);
 });

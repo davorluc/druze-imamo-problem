@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { randomInt } from 'node:crypto';
 import { Game, validatePortrait } from './engine.js';
 import { PlaytestStore } from './playtest.js';
+import { labAction, labClock, requireLabAccess } from './lab.js';
+import { captureEncounter } from './lab-scenarios.js';
 
 const app = express();
 const server = createServer(app);
@@ -28,12 +30,19 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok', rooms: rooms.size
 app.use(express.static(fileURLToPath(new URL('../dist', import.meta.url))));
 app.get('/{*path}', (_req, res) => res.sendFile(fileURLToPath(new URL('../dist/index.html', import.meta.url))));
 
-function newGame(code, speed) {
-  return new Game(code, { speed, onRecord: (id, event) => playtests.record(id, event) });
+function newGame(code, speed, clock) {
+  const game = new Game(code, { speed, now: clock?.now, onRecord: (id, event) => playtests.record(id, event) });
+  if (clock) game.labClock = clock;
+  return game;
 }
 function broadcast(game) {
+  if (game.labClock) captureEncounter(game);
   for (const socket of io.sockets.sockets.values()) {
-    if (socket.data.code === game.code) socket.emit('state', { ...game.snapshot(socket.data.playerId), ...(socket.data.host ? { playtestStorage: playtests.status() } : {}) });
+    if (socket.data.code !== game.code) continue;
+    const state = game.snapshot(socket.data.playerId);
+    if (game.labClock) state.lab = game.labClock.snapshot(state.realNow);
+    if (socket.data.host) state.playtestStorage = playtests.status();
+    socket.emit('state', state);
   }
 }
 function roomFor(socket) {
@@ -80,21 +89,33 @@ io.on('connection', socket => {
       }
     });
   }
-  on('create', ({ fast }) => {
+  function create(fast, clock) {
     if (rooms.size >= 100) throw new Error('The operation board is full. Try again later.');
     detach(socket);
     let code;
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     do { code = Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join(''); } while (rooms.has(code));
-    const game = newGame(code, fast === true ? 0.2 : 1);
+    const game = newGame(code, fast === true ? 0.2 : 1, clock);
     rooms.set(code, game);
     socket.data = { code, host: true, hostToken: game.hostToken };
     game.setHostConnected(true);
     return { code, token: game.hostToken };
+  }
+  on('create', ({ fast }) => create(fast));
+  on('lab:create', () => {
+    requireLabAccess(socket);
+    return create(false, labClock());
+  });
+  on('lab:action', action => {
+    requireLabAccess(socket);
+    const game = roomFor(socket);
+    hostOnly(socket, game);
+    return labAction(game, action);
   });
   on('resumeHost', ({ code, token }) => {
     const game = rooms.get(String(code).toUpperCase());
     if (!game || token !== game.hostToken) throw new Error('Host session expired. Create a new operation.');
+    if (game.labClock) requireLabAccess(socket);
     detach(socket);
     for (const other of io.sockets.sockets.values()) if (other.id !== socket.id && other.data.host && other.data.code === game.code) { other.emit('superseded'); other.data = {}; }
     socket.data = { code: game.code, host: true, hostToken: token };
@@ -105,6 +126,7 @@ io.on('connection', socket => {
     validatePortrait(portrait);
     const game = rooms.get(String(code).trim().toUpperCase());
     if (!game) throw new Error('No operation with that code. Check the TV and try again.');
+    if (game.labClock) requireLabAccess(socket);
     if (token !== undefined && !game.players.some(p => p.token === token)) throw new Error('Player session expired. Join the operation again.');
     if (socket.data.code) detach(socket);
     const player = game.join(name, token, portrait);
@@ -134,7 +156,7 @@ io.on('connection', socket => {
     if (game.phase !== 'DEBRIEF' || game.results.length !== 2) throw new Error('Rematch is only available after the final debrief.');
     game.record('session_closed', { reason: 'rematch' });
     checkpoint(game, true); checkpoints.delete(game.playtest.id);
-    const next = newGame(game.code, game.speed);
+    const next = newGame(game.code, game.speed, game.labClock);
     next.hostToken = game.hostToken;
     next.setHostConnected(true);
     for (const { id, token, name, color, portrait, connected } of game.players) {
@@ -169,7 +191,8 @@ io.on('connection', socket => {
 });
 const timer = setInterval(() => {
   for (const [code, game] of rooms) {
-    if (Date.now() - game.updatedAt > 2 * 60 * 60 * 1000) {
+    const abandonedLab = game.labClock && !game.hostConnected && game.players.every(p => !p.connected);
+    if (Date.now() - game.updatedAt > (abandonedLab ? 30000 : 2 * 60 * 60 * 1000)) {
       for (const socket of io.sockets.sockets.values()) if (socket.data.code === code) { socket.emit('expired'); socket.data = {}; }
       game.record('session_closed', { reason: 'room_expired' });
       checkpoint(game, true); checkpoints.delete(game.playtest.id);
